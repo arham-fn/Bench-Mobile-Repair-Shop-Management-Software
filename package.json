@@ -11,11 +11,11 @@
     "start": "npm run build && electron .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "rebuild": "prebuild-install -r electron -t 40.0.0 --platform win32 --arch x64 --force --path node_modules/better-sqlite3",
     "dist": "npm run build && electron-builder --win portable --x64"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
+    "better-sqlite3": "12.11.1",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
@@ -30,7 +30,7 @@
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "electron": "^45.7.0",
+    "electron": "40.0.0",
     "electron-builder": "^26.18.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
@@ -39,6 +39,7 @@
     "vitest": "^2.1.8"
   },
   "build": {
+    "npmRebuild": false,
     "appId": "com.kaarvanlabs.mobilerepairpos",
     "productName": "Kaarvan Labs Mobile Repairing POS",
     "directories": {

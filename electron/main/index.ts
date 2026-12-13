@@ -4,6 +4,7 @@ import { closeDatabase, openDatabase } from './db/connection';
 import { registerIpcHandlers } from './ipc/registerHandlers';
 import { runDailyBackupIfNeeded } from './services/backupService';
 import { getSettings } from './services/settingsService';
+import { runVisualQa } from './qaRunner';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -37,9 +38,26 @@ function createWindow(): void {
 
 app.whenReady().then(async () => {
   try {
-    const db = openDatabase();
+    const qaDir = process.env.KAARVAN_QA_DIR;
+    const db = qaDir ? openDatabase(path.join(qaDir, 'qa.db')) : openDatabase();
     registerIpcHandlers();
     createWindow();
+
+    if (qaDir && mainWindow) {
+      mainWindow.webContents.once('did-finish-load', () => {
+        runVisualQa(mainWindow!, db, qaDir)
+          .then(() => {
+            closeDatabase();
+            app.quit();
+          })
+          .catch((err) => {
+            console.error('Visual QA failed:', err);
+            closeDatabase();
+            app.exit(1);
+          });
+      });
+      return;
+    }
 
     // Run daily auto-backup non-blockingly, surfacing errors visibly if backup fails
     const settings = getSettings(db);
