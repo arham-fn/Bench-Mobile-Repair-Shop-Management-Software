@@ -1,5 +1,5 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, X } from 'lucide-react';
 import type { RepairStatus } from '../../shared/types';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -16,7 +16,7 @@ export function Button({
 }: ButtonProps) {
   const height = size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3.5 text-sm';
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
+    'kl-interactive inline-flex items-center justify-center gap-1.5 rounded-md font-medium focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
 
   const variants: Record<NonNullable<ButtonProps['variant']>, React.CSSProperties> = {
     primary: {
@@ -137,17 +137,19 @@ export function Textarea({ label, className = '', ...props }: TextareaProps) {
 
 export function Card({
   children,
-  className = ''
+  className = '',
+  elevated = false
 }: {
   children: React.ReactNode;
   className?: string;
+  elevated?: boolean;
 }) {
   return (
     <div
       style={{
-        backgroundColor: 'var(--bg-surface)',
+        backgroundColor: elevated ? 'var(--bg-surface-elevated)' : 'var(--bg-surface)',
         borderColor: 'var(--border-color)',
-        boxShadow: 'var(--shadow-sm)'
+        boxShadow: elevated ? 'var(--shadow-md)' : 'var(--shadow-sm)'
       }}
       className={`rounded-lg border ${className}`}
     >
@@ -156,16 +158,59 @@ export function Card({
   );
 }
 
+export function AnimatedNumber({
+  value,
+  formatter
+}: {
+  value: number;
+  formatter: (v: number) => string;
+}) {
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    const reduced =
+      document.documentElement.getAttribute('data-reduced-motion') === 'true' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setDisplay(value);
+      return;
+    }
+
+    const start = display;
+    const diff = value - start;
+    if (diff === 0) return;
+
+    const duration = 220;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(start + diff * eased);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [value]);
+
+  return <>{formatter(display)}</>;
+}
+
 export function StatCard({
   label,
   value,
   subtext,
-  tone = 'default'
+  tone = 'default',
+  featured = false
 }: {
   label: string;
   value: string;
   subtext?: string;
   tone?: 'default' | 'accent' | 'warning' | 'danger' | 'success';
+  featured?: boolean;
 }) {
   const toneColors: Record<string, string> = {
     default: 'var(--text-primary)',
@@ -176,12 +221,15 @@ export function StatCard({
   };
 
   return (
-    <Card className="p-4">
-      <div className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+    <Card
+      elevated={featured}
+      className={`p-4 ${featured ? 'border-l-4' : ''}`}
+    >
+      <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
         {label}
       </div>
       <div
-        className="mt-1.5 text-xl font-semibold tracking-tight tabular-nums"
+        className={`mt-1.5 font-semibold tracking-tight tabular-nums ${featured ? 'text-2xl' : 'text-xl'}`}
         style={{ color: toneColors[tone] }}
       >
         {value}
@@ -210,7 +258,7 @@ export function StatusPill({
           color: 'var(--danger)',
           borderColor: 'var(--danger)'
         }}
-        className="inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+        className="inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"
       >
         Cancelled
       </span>
@@ -230,11 +278,80 @@ export function StatusPill({
   return (
     <span
       style={{ backgroundColor: s.bg, color: s.fg, borderColor: s.bd }}
-      className="inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+      className="inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"
     >
       {status}
     </span>
   );
+}
+
+export function SourceBadge({ source }: { source: 'purchased' | 'recovered' }) {
+  const isPurchased = source === 'purchased';
+  return (
+    <span
+      style={{
+        backgroundColor: isPurchased ? 'var(--purchased-bg)' : 'var(--recovered-bg)',
+        color: isPurchased ? 'var(--purchased-fg)' : 'var(--recovered-fg)'
+      }}
+      className="inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap"
+    >
+      {isPurchased ? 'PURCHASED' : 'RECOVERED'}
+    </span>
+  );
+}
+
+export function ConditionBadge({ condition }: { condition: 'Tested' | 'Untested' | 'Faulty' }) {
+  const map = {
+    Tested: { bg: 'var(--success-soft)', fg: 'var(--success)' },
+    Untested: { bg: 'var(--warning-soft)', fg: 'var(--warning)' },
+    Faulty: { bg: 'var(--danger-soft)', fg: 'var(--danger)' }
+  };
+  const c = map[condition];
+  return (
+    <span
+      style={{ backgroundColor: c.bg, color: c.fg }}
+      className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap"
+    >
+      {condition}
+    </span>
+  );
+}
+
+export function SortableHeader({
+  label,
+  active,
+  direction,
+  onClick,
+  align = 'left'
+}: {
+  label: string;
+  active: boolean;
+  direction: 'asc' | 'desc';
+  onClick: () => void;
+  align?: 'left' | 'right';
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1 hover:opacity-80 ${align === 'right' ? 'ml-auto justify-end' : ''}`}
+    >
+      <span>{label}</span>
+      {active ? (
+        direction === 'asc' ? (
+          <ArrowUp className="h-3 w-3" />
+        ) : (
+          <ArrowDown className="h-3 w-3" />
+        )
+      ) : (
+        <ArrowUpDown className="h-3 w-3 opacity-40" />
+      )}
+    </button>
+  );
+}
+
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div className={`kl-skeleton rounded ${className}`} />;
 }
 
 export function Modal({
@@ -252,13 +369,14 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]">
       <div
         style={{
           backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)'
+          borderColor: 'var(--border-color)',
+          boxShadow: 'var(--shadow-md)'
         }}
-        className={`flex max-h-[90vh] w-full ${widthClass} flex-col rounded-lg border shadow-xl`}
+        className={`kl-modal-enter flex max-h-[90vh] w-full ${widthClass} flex-col rounded-lg border`}
       >
         <div
           style={{ borderColor: 'var(--border-color)' }}
@@ -270,7 +388,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 hover:opacity-75"
+            className="rounded p-1 transition-opacity hover:opacity-75"
             style={{ color: 'var(--text-muted)' }}
             aria-label="Close modal"
           >

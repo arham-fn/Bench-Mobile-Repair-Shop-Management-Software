@@ -7,7 +7,17 @@ import {
   listBackups,
   restoreBackupFile
 } from '../services/backupService';
-import { createCustomer, listCustomers, updateCustomer } from '../services/customerService';
+import {
+  createManualCashbookEntry,
+  deleteManualCashbookEntry,
+  getCashbookSummary
+} from '../services/cashbookService';
+import {
+  createCustomer,
+  getCustomerDetail,
+  listCustomers,
+  updateCustomer
+} from '../services/customerService';
 import {
   createExpense,
   deleteExpense,
@@ -17,12 +27,18 @@ import {
 import { exportAllBusinessData } from '../services/exportService';
 import {
   adjustSparePartStock,
+  createDonorPhone,
   createSparePart,
+  listDonorPhones,
+  listPartBatches,
   listPartConsumption,
   listPartPurchases,
+  listRecoveredParts,
   listSpareParts,
   listStockAdjustments,
+  listStockMovements,
   recordPartPurchase,
+  recoverComponentFromDonor,
   updateSparePart
 } from '../services/inventoryService';
 import { generateRepairInvoicePdf, listInvoiceRecords } from '../services/invoiceService';
@@ -40,15 +56,19 @@ import {
   updateRepairStatus
 } from '../services/repairService';
 import { getDashboardData, getFinancialReport } from '../services/reportService';
+import { globalSearch } from '../services/searchService';
 import { getSettings, updateSettings } from '../services/settingsService';
 import {
   cancelRepairSchema,
+  createDonorPhoneSchema,
   createRepairInputSchema,
   customerInputSchema,
   expenseInputSchema,
   idSchema,
   khataPaymentSchema,
+  manualCashbookSchema,
   partPurchaseInputSchema,
+  recoverPartSchema,
   repairStatusSchema,
   settingsPatchSchema,
   sparePartInputSchema,
@@ -79,6 +99,12 @@ function handle<T>(
 }
 
 export function registerIpcHandlers(): void {
+  // Global Search
+  handle('search:global', (_e, rawQuery) => {
+    const query = z.string().parse(rawQuery);
+    return globalSearch(getDb(), query);
+  });
+
   // Dashboard & Reports
   handle('dashboard:get', () => getDashboardData(getDb()));
   handle('reports:financial', (_e, rawRange) => {
@@ -93,6 +119,9 @@ export function registerIpcHandlers(): void {
     const term = z.string().optional().parse(search);
     return listCustomers(getDb(), term);
   });
+  handle('customers:getDetail', (_e, rawId) =>
+    getCustomerDetail(getDb(), idSchema.parse(rawId))
+  );
   handle('customers:create', (_e, raw) => {
     const input = customerInputSchema.parse(raw);
     return createCustomer(getDb(), input);
@@ -161,11 +190,14 @@ export function registerIpcHandlers(): void {
     return generateRepairInvoicePdf(db, repairId, filePath);
   });
 
-  // Inventory
+  // Inventory (Two-Source)
   handle('inventory:listParts', (_e, rawSearch) => {
     const search = z.string().optional().parse(rawSearch);
     return listSpareParts(getDb(), search);
   });
+  handle('inventory:listBatches', (_e, rawPartId) =>
+    listPartBatches(getDb(), idSchema.parse(rawPartId))
+  );
   handle('inventory:createPart', (_e, raw) => {
     const input = sparePartInputSchema.parse(raw);
     return createSparePart(getDb(), input);
@@ -178,6 +210,19 @@ export function registerIpcHandlers(): void {
     const input = partPurchaseInputSchema.parse(raw);
     return recordPartPurchase(getDb(), input);
   });
+  handle('inventory:listDonors', () => listDonorPhones(getDb()));
+  handle('inventory:createDonor', (_e, raw) => {
+    const input = createDonorPhoneSchema.parse(raw);
+    return createDonorPhone(getDb(), input);
+  });
+  handle('inventory:listRecovered', (_e, rawDonorId) => {
+    const donorId = idSchema.optional().parse(rawDonorId);
+    return listRecoveredParts(getDb(), donorId);
+  });
+  handle('inventory:recoverPart', (_e, raw) => {
+    const input = recoverPartSchema.parse(raw);
+    return recoverComponentFromDonor(getDb(), input);
+  });
   handle('inventory:adjustStock', (_e, raw) => {
     const parsed = stockAdjustSchema.parse(raw);
     return adjustSparePartStock(getDb(), parsed.partId, parsed.quantityDelta, parsed.reason);
@@ -185,6 +230,7 @@ export function registerIpcHandlers(): void {
   handle('inventory:listPurchases', () => listPartPurchases(getDb()));
   handle('inventory:listConsumption', () => listPartConsumption(getDb()));
   handle('inventory:listAdjustments', () => listStockAdjustments(getDb()));
+  handle('inventory:listMovements', () => listStockMovements(getDb()));
 
   // Khata
   handle('khata:listCustomers', (_e, rawSearch) => {
@@ -197,6 +243,28 @@ export function registerIpcHandlers(): void {
   handle('khata:recordPayment', (_e, raw) => {
     const input = khataPaymentSchema.parse(raw);
     return recordKhataPayment(getDb(), input);
+  });
+
+  // Cashbook
+  handle('cashbook:summary', (_e, rawFilters) => {
+    const filters = z
+      .object({
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        direction: z.enum(['all', 'in', 'out']).optional()
+      })
+      .optional()
+      .parse(rawFilters);
+    return getCashbookSummary(getDb(), filters);
+  });
+  handle('cashbook:createManual', (_e, raw) => {
+    const input = manualCashbookSchema.parse(raw);
+    createManualCashbookEntry(getDb(), input);
+    return true;
+  });
+  handle('cashbook:deleteManual', (_e, rawId) => {
+    deleteManualCashbookEntry(getDb(), idSchema.parse(rawId));
+    return true;
   });
 
   // Expenses

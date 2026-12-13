@@ -34,6 +34,8 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
 
 export type ThemeName = 'blue' | 'red' | 'green' | 'monochrome';
 export type AppearanceMode = 'light' | 'dark';
+export type InventorySourceType = 'purchased' | 'recovered';
+export type RecoveredCondition = 'Tested' | 'Untested' | 'Faulty';
 
 export interface AppSettings {
   shopName: string;
@@ -42,6 +44,7 @@ export interface AppSettings {
   currencyDisplay: string;
   theme: ThemeName;
   appearance: AppearanceMode;
+  reducedMotion: boolean;
   backupDir: string;
   lastBackupAt: string | null;
 }
@@ -50,6 +53,7 @@ export interface Customer {
   id: number;
   name: string;
   phone: string | null;
+  notes: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -59,6 +63,14 @@ export interface CustomerSummary extends Customer {
   totalBilled: number;
   totalPaid: number;
   outstandingBalance: number;
+  lastActivityAt: string | null;
+}
+
+export interface CustomerDetail {
+  customer: CustomerSummary;
+  repairs: Repair[];
+  payments: CustomerPayment[];
+  invoices: InvoiceRecord[];
 }
 
 export interface SparePart {
@@ -67,11 +79,26 @@ export interface SparePart {
   category: string;
   compatibleModel: string | null;
   quantityAvailable: number;
+  purchasedQuantity: number;
+  recoveredQuantity: number;
   minStockThreshold: number;
   lastPurchaseCost: number;
   avgUnitCost: number;
+  purchasedAvgCost: number;
+  recoveredAvgCost: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PartBatch {
+  sourceType: InventorySourceType;
+  batchId: number;
+  label: string;
+  quantityRemaining: number;
+  unitCost: number;
+  date: string;
+  conditionStatus?: RecoveredCondition;
+  donorCode?: string;
 }
 
 export interface PartPurchase {
@@ -79,10 +106,44 @@ export interface PartPurchase {
   partId: number;
   partName?: string;
   quantity: number;
+  quantityRemaining: number;
   unitCost: number;
   totalCost: number;
   supplier: string | null;
+  purchaseReference: string | null;
   purchaseDate: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface DonorPhone {
+  id: number;
+  donorCode: string;
+  mobileBrand: string;
+  mobileModel: string;
+  imeiOrSerial: string | null;
+  acquisitionDate: string;
+  acquisitionSource: string | null;
+  acquisitionCost: number;
+  allocatedCost: number;
+  recoveredCount: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface RecoveredPart {
+  id: number;
+  donorPhoneId: number;
+  donorCode?: string;
+  donorDevice?: string;
+  partId: number;
+  partName?: string;
+  quantityRecovered: number;
+  quantityRemaining: number;
+  conditionStatus: RecoveredCondition;
+  assignedUnitCost: number;
+  totalAllocatedCost: number;
+  dateRecovered: string;
   notes: string | null;
   createdAt: string;
 }
@@ -93,6 +154,8 @@ export interface PartConsumption {
   repairCode?: string;
   partId: number;
   partName?: string;
+  sourceType: InventorySourceType;
+  sourceBatchId: number | null;
   quantityDelta: number;
   unitCost: number;
   totalCost: number;
@@ -109,15 +172,39 @@ export interface StockAdjustment {
   createdAt: string;
 }
 
+export interface StockMovement {
+  id: string;
+  movementType: 'purchase' | 'recovery' | 'consumption' | 'adjustment';
+  sourceType: InventorySourceType | null;
+  partId: number;
+  partName: string;
+  quantityDelta: number;
+  unitCost: number;
+  reference: string;
+  notes: string | null;
+  createdAt: string;
+}
+
 export interface RepairPartItem {
   id?: number;
   partId: number;
   partName?: string;
+  sourceType: InventorySourceType;
+  sourceBatchId: number | null;
   quantityRequired: number;
   quantityUsed: number;
   unitCostAtUse: number;
   totalCost: number;
   availableStock?: number;
+}
+
+export interface RepairStatusHistoryEntry {
+  id: number;
+  repairId: number;
+  fromStatus: string | null;
+  toStatus: string;
+  notes: string | null;
+  changedAt: string;
 }
 
 export interface Repair {
@@ -131,10 +218,13 @@ export interface Repair {
   reportedIssue: string;
   diagnosisNotes: string | null;
   status: RepairStatus;
+  estimatedCharges: number;
   repairCharges: number;
   partsCost: number;
   paidAmount: number;
   outstandingBalance: number;
+  estimatedCompletionDate: string | null;
+  warrantyDays: number;
   isCancelled: boolean;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -142,6 +232,8 @@ export interface Repair {
   createdAt: string;
   updatedAt: string;
   parts?: RepairPartItem[];
+  statusHistory?: RepairStatusHistoryEntry[];
+  payments?: CustomerPayment[];
 }
 
 export interface CustomerPayment {
@@ -175,17 +267,54 @@ export interface Expense {
   updatedAt: string;
 }
 
+export interface CashbookEntry {
+  id: string;
+  entryDate: string;
+  direction: 'in' | 'out';
+  source: 'repair_payment' | 'refund' | 'expense' | 'part_purchase' | 'donor_acquisition' | 'manual';
+  description: string;
+  category: string;
+  amount: number;
+  notes: string | null;
+  manualId?: number;
+  createdAt: string;
+}
+
+export interface CashbookSummary {
+  totalIn: number;
+  totalOut: number;
+  netCashFlow: number;
+  outstandingReceivable: number;
+  entries: CashbookEntry[];
+}
+
+export interface TrendPoint {
+  label: string;
+  date: string;
+  revenueEarned: number;
+  paymentsCollected: number;
+  netProfit: number;
+}
+
 export interface DashboardData {
   revenueToday: number;
   revenueThisMonth: number;
+  collectedToday: number;
+  collectedThisMonth: number;
   estimatedNetProfitThisMonth: number;
   activeRepairsCount: number;
   outstandingCustomerBalances: number;
   lowStockPartsCount: number;
+  statusCounts: Record<RepairStatus, number>;
+  trendDaily: TrendPoint[];
+  trendWeekly: TrendPoint[];
+  trendMonthly: TrendPoint[];
   recentRepairs: Repair[];
+  upcomingDueRepairs: Repair[];
   repairsAwaitingParts: Repair[];
   topOutstandingCustomers: CustomerSummary[];
   lowStockParts: SparePart[];
+  recentMovements: StockMovement[];
 }
 
 export interface FinancialReport {
@@ -202,6 +331,16 @@ export interface FinancialReport {
   estimatedNetProfitInRange: number;
   totalOutstandingBalances: number;
   deliveredRepairsCount: number;
+  pendingRepairsCount: number;
+  avgRepairCharge: number;
+  repairsByStatus: Array<{ status: RepairStatus; count: number; totalCharges: number }>;
+  inventoryValuation: {
+    purchasedUnits: number;
+    purchasedValue: number;
+    recoveredUnits: number;
+    recoveredValue: number;
+    lowStockCount: number;
+  };
 }
 
 export interface InvoiceRecord {
@@ -221,4 +360,11 @@ export interface BackupInfo {
   filePath: string;
   sizeBytes: number;
   createdAt: string;
+}
+
+export interface GlobalSearchResult {
+  repairs: Array<{ id: number; repairCode: string; title: string; subtitle: string }>;
+  customers: Array<{ id: number; name: string; phone: string | null; outstandingBalance: number }>;
+  parts: Array<{ id: number; name: string; category: string; quantityAvailable: number }>;
+  donors: Array<{ id: number; donorCode: string; device: string; imeiOrSerial: string | null }>;
 }

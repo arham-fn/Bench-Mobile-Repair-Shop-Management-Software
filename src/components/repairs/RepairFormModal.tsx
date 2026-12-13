@@ -3,15 +3,19 @@ import { Plus, Trash2 } from 'lucide-react';
 import {
   REPAIR_STATUSES,
   type CustomerSummary,
+  type InventorySourceType,
+  type PartBatch,
   type Repair,
   type RepairStatus,
   type SparePart
 } from '../../shared/types';
-import { Button, Input, Modal, Select, Textarea } from '../ui';
+import { Button, Input, Modal, Select, SourceBadge, Textarea } from '../ui';
 import { formatPKR } from '../../utils/format';
 
 interface PartRowState {
   partId: number;
+  sourceType: InventorySourceType;
+  sourceBatchId: number | null;
   quantityRequired: number;
   quantityUsed: number;
 }
@@ -33,6 +37,7 @@ export function RepairFormModal({
 }) {
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [partsCatalog, setPartsCatalog] = useState<SparePart[]>([]);
+  const [batchesByPart, setBatchesByPart] = useState<Record<number, PartBatch[]>>({});
 
   const [customerMode, setCustomerMode] = useState<'existing' | 'new'>('existing');
   const [customerId, setCustomerId] = useState<string>('');
@@ -44,10 +49,22 @@ export function RepairFormModal({
   const [reportedIssue, setReportedIssue] = useState('');
   const [diagnosisNotes, setDiagnosisNotes] = useState('');
   const [status, setStatus] = useState<RepairStatus>('Received');
+  const [estimatedCharges, setEstimatedCharges] = useState('0');
   const [repairCharges, setRepairCharges] = useState('0');
   const [initialPayment, setInitialPayment] = useState('0');
+  const [estimatedCompletionDate, setEstimatedCompletionDate] = useState('');
+  const [warrantyDays, setWarrantyDays] = useState('0');
   const [parts, setParts] = useState<PartRowState[]>([]);
   const [saving, setSaving] = useState(false);
+
+  const loadBatchesForPart = async (partId: number) => {
+    try {
+      const batches = await window.posApi.listPartBatches(partId);
+      setBatchesByPart((prev) => ({ ...prev, [partId]: batches }));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -64,15 +81,20 @@ export function RepairFormModal({
           setReportedIssue(repair.reportedIssue);
           setDiagnosisNotes(repair.diagnosisNotes || '');
           setStatus(repair.status);
+          setEstimatedCharges(String(repair.estimatedCharges ?? repair.repairCharges));
           setRepairCharges(String(repair.repairCharges));
           setInitialPayment(String(repair.paidAmount));
-          setParts(
-            (repair.parts || []).map((p) => ({
-              partId: p.partId,
-              quantityRequired: p.quantityRequired,
-              quantityUsed: p.quantityUsed
-            }))
-          );
+          setEstimatedCompletionDate(repair.estimatedCompletionDate || '');
+          setWarrantyDays(String(repair.warrantyDays ?? 0));
+          const mapped = (repair.parts || []).map((p) => ({
+            partId: p.partId,
+            sourceType: p.sourceType || ('purchased' as InventorySourceType),
+            sourceBatchId: p.sourceBatchId ?? null,
+            quantityRequired: p.quantityRequired,
+            quantityUsed: p.quantityUsed
+          }));
+          setParts(mapped);
+          mapped.forEach((m) => void loadBatchesForPart(m.partId));
         } else {
           setCustomerMode(custs.length > 0 ? 'existing' : 'new');
           setCustomerId(custs[0] ? String(custs[0].id) : '');
@@ -83,8 +105,11 @@ export function RepairFormModal({
           setReportedIssue('');
           setDiagnosisNotes('');
           setStatus('Received');
+          setEstimatedCharges('0');
           setRepairCharges('0');
           setInitialPayment('0');
+          setEstimatedCompletionDate('');
+          setWarrantyDays('0');
           setParts([]);
         }
       })
@@ -93,36 +118,51 @@ export function RepairFormModal({
 
   const addPartRow = () => {
     if (partsCatalog.length === 0) return;
-    const unused = partsCatalog.find((sp) => !parts.some((p) => p.partId === sp.id));
-    const target = unused || partsCatalog[0];
-    setParts([...parts, { partId: target.id, quantityRequired: 1, quantityUsed: 0 }]);
+    const target = partsCatalog[0];
+    const defaultSource: InventorySourceType =
+      target.purchasedQuantity > 0
+        ? 'purchased'
+        : target.recoveredQuantity > 0
+          ? 'recovered'
+          : 'purchased';
+    setParts([
+      ...parts,
+      {
+        partId: target.id,
+        sourceType: defaultSource,
+        sourceBatchId: null,
+        quantityRequired: 1,
+        quantityUsed: 0
+      }
+    ]);
+    void loadBatchesForPart(target.id);
   };
 
-  const getAvailabilityBadge = (partId: number, qtyRequired: number, qtyUsed: number) => {
-    const sp = partsCatalog.find((p) => p.id === partId);
+  const getSourceAvailabilityText = (row: PartRowState) => {
+    const sp = partsCatalog.find((p) => p.id === row.partId);
     if (!sp) return null;
-    const oldUsed = repair?.parts?.find((op) => op.partId === partId)?.quantityUsed ?? 0;
-    const effectiveAvail = sp.quantityAvailable + oldUsed;
-    const needed = Math.max(qtyRequired, qtyUsed);
+    const avail = row.sourceType === 'recovered' ? sp.recoveredQuantity : sp.purchasedQuantity;
+    const unitCost = row.sourceType === 'recovered' ? sp.recoveredAvgCost : sp.purchasedAvgCost;
+    const oldUsed =
+      repair?.parts?.find(
+        (op) =>
+          op.partId === row.partId &&
+          (op.sourceType || 'purchased') === row.sourceType &&
+          (op.sourceBatchId ?? null) === (row.sourceBatchId ?? null)
+      )?.quantityUsed ?? 0;
+    const effective = avail + oldUsed;
+    const needed = Math.max(row.quantityRequired, row.quantityUsed);
 
-    if (effectiveAvail >= needed) {
-      return (
-        <span className="text-[11px] font-medium" style={{ color: 'var(--success)' }}>
-          Available ({sp.quantityAvailable} in stock)
-        </span>
-      );
-    }
-    if (effectiveAvail > 0) {
-      return (
-        <span className="text-[11px] font-medium" style={{ color: 'var(--warning)' }}>
-          Partially available ({sp.quantityAvailable} in stock)
-        </span>
-      );
-    }
     return (
-      <span className="text-[11px] font-medium" style={{ color: 'var(--danger)' }}>
-        Unavailable (0 in stock)
-      </span>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+        <SourceBadge source={row.sourceType} />
+        <span style={{ color: effective >= needed ? 'var(--success)' : effective > 0 ? 'var(--warning)' : 'var(--danger)' }}>
+          {avail} in {row.sourceType} stock
+        </span>
+        <span style={{ color: 'var(--text-muted)' }}>
+          • Est. Unit: {formatPKR(unitCost, currencyPrefix)}
+        </span>
+      </div>
     );
   };
 
@@ -144,7 +184,9 @@ export function RepairFormModal({
       }
 
       const chargesNum = Number(repairCharges) || 0;
+      const estNum = Number(estimatedCharges) || chargesNum;
       const initialPayNum = Number(initialPayment) || 0;
+      const warrantyNum = Math.max(0, Math.floor(Number(warrantyDays) || 0));
 
       if (repair) {
         await window.posApi.updateRepair(repair.id, {
@@ -154,7 +196,10 @@ export function RepairFormModal({
           reportedIssue,
           diagnosisNotes: diagnosisNotes || null,
           status,
+          estimatedCharges: estNum,
           repairCharges: chargesNum,
+          estimatedCompletionDate: estimatedCompletionDate || null,
+          warrantyDays: warrantyNum,
           parts
         });
       } else {
@@ -165,8 +210,11 @@ export function RepairFormModal({
           reportedIssue,
           diagnosisNotes: diagnosisNotes || null,
           status,
+          estimatedCharges: estNum,
           repairCharges: chargesNum,
           initialPayment: initialPayNum,
+          estimatedCompletionDate: estimatedCompletionDate || null,
+          warrantyDays: warrantyNum,
           parts
         });
       }
@@ -255,8 +303,8 @@ export function RepairFormModal({
           )}
         </div>
 
-        {/* Device & Issue */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Device & Schedule */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <Input
             label="Mobile Brand *"
             value={mobileBrand}
@@ -282,6 +330,12 @@ export function RepairFormModal({
               </option>
             ))}
           </Select>
+          <Input
+            label="Est. Completion"
+            type="date"
+            value={estimatedCompletionDate}
+            onChange={(e) => setEstimatedCompletionDate(e.target.value)}
+          />
         </div>
 
         <Input
@@ -300,14 +354,11 @@ export function RepairFormModal({
           placeholder="Optional technician notes..."
         />
 
-        {/* Spare Parts */}
-        <div
-          style={{ borderColor: 'var(--border-color)' }}
-          className="rounded-md border p-3.5"
-        >
+        {/* Source-Aware Spare Parts */}
+        <div style={{ borderColor: 'var(--border-color)' }} className="rounded-md border p-3.5">
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
-              Spare Parts Required & Used
+              Spare Parts Required & Used (Purchased vs. Recovered)
             </span>
             <Button
               type="button"
@@ -329,79 +380,141 @@ export function RepairFormModal({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {parts.map((row, idx) => (
-                <div
-                  key={`${row.partId}-${idx}`}
-                  style={{ backgroundColor: 'var(--bg-surface-muted)', borderColor: 'var(--border-color)' }}
-                  className="grid grid-cols-12 items-end gap-2 rounded border p-2.5"
-                >
-                  <div className="col-span-6">
-                    <Select
-                      label="Part"
-                      value={String(row.partId)}
-                      onChange={(e) => {
-                        const next = [...parts];
-                        next[idx] = { ...row, partId: Number(e.target.value) };
-                        setParts(next);
-                      }}
-                    >
-                      {partsCatalog.map((sp) => (
-                        <option key={sp.id} value={sp.id}>
-                          {sp.name} (Stock: {sp.quantityAvailable})
-                        </option>
-                      ))}
-                    </Select>
-                    <div className="mt-1">
-                      {getAvailabilityBadge(row.partId, row.quantityRequired, row.quantityUsed)}
+              {parts.map((row, idx) => {
+                const batches = (batchesByPart[row.partId] || []).filter(
+                  (b) => b.sourceType === row.sourceType
+                );
+                return (
+                  <div
+                    key={`${row.partId}-${idx}`}
+                    style={{ backgroundColor: 'var(--bg-surface-muted)', borderColor: 'var(--border-color)' }}
+                    className="space-y-2 rounded border p-2.5"
+                  >
+                    <div className="grid grid-cols-12 items-end gap-2">
+                      <div className="col-span-5">
+                        <Select
+                          label="Part"
+                          value={String(row.partId)}
+                          onChange={(e) => {
+                            const newPartId = Number(e.target.value);
+                            const next = [...parts];
+                            next[idx] = { ...row, partId: newPartId, sourceBatchId: null };
+                            setParts(next);
+                            void loadBatchesForPart(newPartId);
+                          }}
+                        >
+                          {partsCatalog.map((sp) => (
+                            <option key={sp.id} value={sp.id}>
+                              {sp.name} (Pur: {sp.purchasedQuantity} | Rec: {sp.recoveredQuantity})
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="col-span-3">
+                        <Select
+                          label="Source"
+                          value={row.sourceType}
+                          onChange={(e) => {
+                            const next = [...parts];
+                            next[idx] = {
+                              ...row,
+                              sourceType: e.target.value as InventorySourceType,
+                              sourceBatchId: null
+                            };
+                            setParts(next);
+                          }}
+                        >
+                          <option value="purchased">Purchased</option>
+                          <option value="recovered">Recovered</option>
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <Input
+                          label="Req."
+                          type="number"
+                          min={0}
+                          value={row.quantityRequired}
+                          onChange={(e) => {
+                            const next = [...parts];
+                            next[idx] = {
+                              ...row,
+                              quantityRequired: Math.max(0, Number(e.target.value) || 0)
+                            };
+                            setParts(next);
+                          }}
+                        />
+                      </div>
+                      <div className="col-span-1">
+                        <Input
+                          label="Used"
+                          type="number"
+                          min={0}
+                          value={row.quantityUsed}
+                          onChange={(e) => {
+                            const next = [...parts];
+                            next[idx] = {
+                              ...row,
+                              quantityUsed: Math.max(0, Number(e.target.value) || 0)
+                            };
+                            setParts(next);
+                          }}
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-end pb-1">
+                        <button
+                          type="button"
+                          onClick={() => setParts(parts.filter((_, i) => i !== idx))}
+                          className="rounded p-1.5 hover:opacity-75"
+                          style={{ color: 'var(--danger)' }}
+                          title="Remove part"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
+
+                    {batches.length > 0 && (
+                      <Select
+                        label="Stock Batch (Optional — FIFO if Auto)"
+                        value={row.sourceBatchId ? String(row.sourceBatchId) : ''}
+                        onChange={(e) => {
+                          const next = [...parts];
+                          next[idx] = {
+                            ...row,
+                            sourceBatchId: e.target.value ? Number(e.target.value) : null
+                          };
+                          setParts(next);
+                        }}
+                      >
+                        <option value="">Auto (Oldest batch FIFO)</option>
+                        {batches.map((b) => (
+                          <option key={`${b.sourceType}-${b.batchId}`} value={b.batchId}>
+                            {b.label} — {b.quantityRemaining} avail @ {formatPKR(b.unitCost, currencyPrefix)}
+                            {b.conditionStatus ? ` [${b.conditionStatus}]` : ''}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+
+                    {getSourceAvailabilityText(row)}
                   </div>
-                  <div className="col-span-2">
-                    <Input
-                      label="Required"
-                      type="number"
-                      min={0}
-                      value={row.quantityRequired}
-                      onChange={(e) => {
-                        const next = [...parts];
-                        next[idx] = { ...row, quantityRequired: Math.max(0, Number(e.target.value) || 0) };
-                        setParts(next);
-                      }}
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <Input
-                      label="Actually Used"
-                      type="number"
-                      min={0}
-                      value={row.quantityUsed}
-                      onChange={(e) => {
-                        const next = [...parts];
-                        next[idx] = { ...row, quantityUsed: Math.max(0, Number(e.target.value) || 0) };
-                        setParts(next);
-                      }}
-                    />
-                  </div>
-                  <div className="col-span-1 flex justify-end pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setParts(parts.filter((_, i) => i !== idx))}
-                      className="rounded p-1.5 hover:opacity-75"
-                      style={{ color: 'var(--danger)' }}
-                      title="Remove part"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
-        {/* Charges & Payment */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Charges, Warranty & Payment */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Input
-            label="Repair Charges (PKR) *"
+            label="Est. Charges"
+            type="number"
+            min={0}
+            value={estimatedCharges}
+            onChange={(e) => setEstimatedCharges(e.target.value)}
+          />
+          <Input
+            label="Final Charges *"
             type="number"
             min={0}
             value={repairCharges}
@@ -410,7 +523,7 @@ export function RepairFormModal({
           />
           {!repair ? (
             <Input
-              label="Amount Paid Now (PKR)"
+              label="Advance Paid"
               type="number"
               min={0}
               value={initialPayment}
@@ -419,10 +532,13 @@ export function RepairFormModal({
           ) : (
             <Input label="Paid So Far" value={formatPKR(repair.paidAmount, currencyPrefix)} disabled />
           )}
+          <Input label="Balance Due" value={formatPKR(balanceVal, currencyPrefix)} disabled />
           <Input
-            label="Remaining Balance"
-            value={formatPKR(balanceVal, currencyPrefix)}
-            disabled
+            label="Warranty (Days)"
+            type="number"
+            min={0}
+            value={warrantyDays}
+            onChange={(e) => setWarrantyDays(e.target.value)}
           />
         </div>
 

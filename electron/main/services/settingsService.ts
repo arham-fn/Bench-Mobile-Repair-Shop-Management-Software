@@ -16,6 +16,7 @@ export function getSettings(db: Database.Database): AppSettings {
     currencyDisplay: map.get('currencyDisplay') || 'Rs.',
     theme: (map.get('theme') as ThemeName) || 'blue',
     appearance: (map.get('appearance') as AppearanceMode) || 'light',
+    reducedMotion: map.get('reducedMotion') === 'true',
     backupDir: map.get('backupDir') || getDefaultBackupDir(),
     lastBackupAt: map.get('lastBackupAt') || null
   };

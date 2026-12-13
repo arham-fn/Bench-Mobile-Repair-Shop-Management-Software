@@ -2,21 +2,30 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type {
   AppSettings,
   BackupInfo,
+  CashbookSummary,
   Customer,
+  CustomerDetail,
   CustomerPayment,
   CustomerSummary,
   DashboardData,
+  DonorPhone,
   Expense,
   ExpenseCategory,
   FinancialReport,
+  GlobalSearchResult,
+  InventorySourceType,
   InvoiceRecord,
   KhataCustomerDetail,
+  PartBatch,
   PartConsumption,
   PartPurchase,
+  RecoveredCondition,
+  RecoveredPart,
   Repair,
   RepairStatus,
   SparePart,
-  StockAdjustment
+  StockAdjustment,
+  StockMovement
 } from '../../src/shared/types';
 import type { IpcResponse } from '../main/ipc/registerHandlers';
 
@@ -29,15 +38,20 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
 }
 
 const posApi = {
+  globalSearch: (query: string) => invoke<GlobalSearchResult>('search:global', query),
+
   getDashboard: () => invoke<DashboardData>('dashboard:get'),
   getFinancialReport: (range: { startDate: string; endDate: string }) =>
     invoke<FinancialReport>('reports:financial', range),
 
   listCustomers: (search?: string) => invoke<CustomerSummary[]>('customers:list', search),
-  createCustomer: (data: { name: string; phone?: string | null }) =>
+  getCustomerDetail: (id: number) => invoke<CustomerDetail>('customers:getDetail', id),
+  createCustomer: (data: { name: string; phone?: string | null; notes?: string | null }) =>
     invoke<Customer>('customers:create', data),
-  updateCustomer: (id: number, data: { name: string; phone?: string | null }) =>
-    invoke<Customer>('customers:update', { id, data }),
+  updateCustomer: (
+    id: number,
+    data: { name: string; phone?: string | null; notes?: string | null }
+  ) => invoke<Customer>('customers:update', { id, data }),
 
   listRepairs: (filters?: {
     search?: string;
@@ -53,9 +67,18 @@ const posApi = {
     reportedIssue: string;
     diagnosisNotes?: string | null;
     status: RepairStatus;
+    estimatedCharges?: number;
     repairCharges: number;
     initialPayment?: number;
-    parts?: Array<{ partId: number; quantityRequired: number; quantityUsed: number }>;
+    estimatedCompletionDate?: string | null;
+    warrantyDays?: number;
+    parts?: Array<{
+      partId: number;
+      sourceType?: InventorySourceType;
+      sourceBatchId?: number | null;
+      quantityRequired: number;
+      quantityUsed: number;
+    }>;
   }) => invoke<Repair>('repairs:create', data),
   updateRepair: (
     id: number,
@@ -66,8 +89,17 @@ const posApi = {
       reportedIssue: string;
       diagnosisNotes?: string | null;
       status: RepairStatus;
+      estimatedCharges?: number;
       repairCharges: number;
-      parts?: Array<{ partId: number; quantityRequired: number; quantityUsed: number }>;
+      estimatedCompletionDate?: string | null;
+      warrantyDays?: number;
+      parts?: Array<{
+        partId: number;
+        sourceType?: InventorySourceType;
+        sourceBatchId?: number | null;
+        quantityRequired: number;
+        quantityUsed: number;
+      }>;
     }
   ) => invoke<Repair>('repairs:update', { id, data }),
   updateRepairStatus: (id: number, status: RepairStatus) =>
@@ -85,6 +117,7 @@ const posApi = {
     ),
 
   listSpareParts: (search?: string) => invoke<SparePart[]>('inventory:listParts', search),
+  listPartBatches: (partId: number) => invoke<PartBatch[]>('inventory:listBatches', partId),
   createSparePart: (data: {
     name: string;
     category: string;
@@ -107,14 +140,37 @@ const posApi = {
     quantity: number;
     unitCost: number;
     supplier?: string | null;
+    purchaseReference?: string | null;
     purchaseDate: string;
     notes?: string | null;
   }) => invoke<PartPurchase>('inventory:recordPurchase', data),
+  listDonorPhones: () => invoke<DonorPhone[]>('inventory:listDonors'),
+  createDonorPhone: (data: {
+    mobileBrand: string;
+    mobileModel: string;
+    imeiOrSerial?: string | null;
+    acquisitionDate: string;
+    acquisitionSource?: string | null;
+    acquisitionCost: number;
+    notes?: string | null;
+  }) => invoke<DonorPhone>('inventory:createDonor', data),
+  listRecoveredParts: (donorPhoneId?: number) =>
+    invoke<RecoveredPart[]>('inventory:listRecovered', donorPhoneId),
+  recoverPartFromDonor: (data: {
+    donorPhoneId: number;
+    partId: number;
+    quantityRecovered: number;
+    conditionStatus: RecoveredCondition;
+    assignedUnitCost: number;
+    dateRecovered: string;
+    notes?: string | null;
+  }) => invoke<RecoveredPart>('inventory:recoverPart', data),
   adjustStock: (data: { partId: number; quantityDelta: number; reason: string }) =>
     invoke<SparePart>('inventory:adjustStock', data),
   listPartPurchases: () => invoke<PartPurchase[]>('inventory:listPurchases'),
   listPartConsumption: () => invoke<PartConsumption[]>('inventory:listConsumption'),
   listStockAdjustments: () => invoke<StockAdjustment[]>('inventory:listAdjustments'),
+  listStockMovements: () => invoke<StockMovement[]>('inventory:listMovements'),
 
   listKhataCustomers: (search?: string) =>
     invoke<CustomerSummary[]>('khata:listCustomers', search),
@@ -127,6 +183,21 @@ const posApi = {
     paymentDate: string;
     notes?: string | null;
   }) => invoke<CustomerPayment>('khata:recordPayment', data),
+
+  getCashbookSummary: (filters?: {
+    startDate?: string;
+    endDate?: string;
+    direction?: 'all' | 'in' | 'out';
+  }) => invoke<CashbookSummary>('cashbook:summary', filters),
+  createManualCashbookEntry: (data: {
+    entryDate: string;
+    direction: 'in' | 'out';
+    description: string;
+    category: string;
+    amount: number;
+    notes?: string | null;
+  }) => invoke<boolean>('cashbook:createManual', data),
+  deleteManualCashbookEntry: (id: number) => invoke<boolean>('cashbook:deleteManual', id),
 
   listExpenses: (filters?: { category?: string; startDate?: string; endDate?: string }) =>
     invoke<Expense[]>('expenses:list', filters),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import type { FinancialReport } from '../shared/types';
-import { Button, Card, Input, StatCard } from '../components/ui';
+import { Button, Card, Input, SourceBadge, StatCard } from '../components/ui';
 import { formatPKR, todayIso } from '../utils/format';
 
 export function ReportsPage({
@@ -55,7 +55,7 @@ export function ReportsPage({
     try {
       const outPath = await window.posApi.exportAllExcel();
       if (outPath) {
-        onNotifySuccess('Complete 10-sheet Excel workbook exported.');
+        onNotifySuccess('Complete 13-sheet Excel workbook exported.');
       }
     } catch (err) {
       onNotifyError(err instanceof Error ? err.message : 'Excel export failed.');
@@ -66,7 +66,6 @@ export function ReportsPage({
 
   return (
     <div className="space-y-6">
-      {/* Filter & Export Bar */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-2.5">
           <div className="flex gap-1.5">
@@ -109,7 +108,7 @@ export function ReportsPage({
 
       {report && (
         <>
-          {/* Revenue Snapshots */}
+          {/* Financial Snapshots */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard label="Daily Revenue" value={formatPKR(report.dailyRevenue, currencyPrefix)} />
             <StatCard label="Weekly Revenue (7d)" value={formatPKR(report.weeklyRevenue, currencyPrefix)} />
@@ -117,9 +116,9 @@ export function ReportsPage({
             <StatCard label="Yearly Revenue" value={formatPKR(report.yearlyRevenue, currencyPrefix)} />
           </div>
 
-          {/* Selected Date Range Breakdown */}
+          {/* Selected Date Range Financial Breakdown */}
           <Card className="p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold">
                   Profit & Cash Summary ({report.startDate} to {report.endDate})
@@ -129,7 +128,9 @@ export function ReportsPage({
                 </p>
               </div>
               <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Delivered Repairs: <strong>{report.deliveredRepairsCount}</strong>
+                Delivered: <strong>{report.deliveredRepairsCount}</strong> • Pending:{' '}
+                <strong>{report.pendingRepairsCount}</strong> • Avg Charge:{' '}
+                <strong className="tabular-nums">{formatPKR(report.avgRepairCharge, currencyPrefix)}</strong>
               </div>
             </div>
 
@@ -186,6 +187,68 @@ export function ReportsPage({
               </div>
             </div>
           </Card>
+
+          {/* Repair & Inventory Reports */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <Card className="overflow-hidden">
+              <div style={{ borderColor: 'var(--border-color)' }} className="border-b px-4 py-3 text-sm font-semibold">
+                Repairs by Status (Active & Completed)
+              </div>
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead>
+                  <tr
+                    style={{ backgroundColor: 'var(--bg-surface-muted)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+                    className="border-b text-xs font-semibold"
+                  >
+                    <th className="px-4 py-2">Status</th>
+                    <th className="px-4 py-2 text-right">Count</th>
+                    <th className="px-4 py-2 text-right">Total Charges</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--border-color)' }}>
+                  {report.repairsByStatus.map((row) => (
+                    <tr key={row.status} style={{ borderColor: 'var(--border-color)' }}>
+                      <td className="px-4 py-2 font-medium">{row.status}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{row.count}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {formatPKR(row.totalCharges, currencyPrefix)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+
+            <Card className="p-5 space-y-4">
+              <div className="text-sm font-semibold">Inventory Valuation by Source</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div style={{ borderColor: 'var(--border-color)' }} className="rounded border p-3 space-y-1">
+                  <SourceBadge source="purchased" />
+                  <div className="pt-1 text-lg font-semibold tabular-nums">
+                    {formatPKR(report.inventoryValuation.purchasedValue, currencyPrefix)}
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {report.inventoryValuation.purchasedUnits} units in stock
+                  </div>
+                </div>
+                <div style={{ borderColor: 'var(--border-color)' }} className="rounded border p-3 space-y-1">
+                  <SourceBadge source="recovered" />
+                  <div className="pt-1 text-lg font-semibold tabular-nums">
+                    {formatPKR(report.inventoryValuation.recoveredValue, currencyPrefix)}
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {report.inventoryValuation.recoveredUnits} usable units
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between border-t pt-3 text-xs" style={{ borderColor: 'var(--border-color)' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Low-Stock Spare Parts</span>
+                <strong style={{ color: report.inventoryValuation.lowStockCount > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                  {report.inventoryValuation.lowStockCount} items
+                </strong>
+              </div>
+            </Card>
+          </div>
         </>
       )}
     </div>

@@ -1,9 +1,18 @@
 import type Database from 'better-sqlite3';
-import type { Repair, RepairPartItem, RepairStatus } from '../../../src/shared/types';
+import type {
+  CustomerPayment,
+  InventorySourceType,
+  Repair,
+  RepairPartItem,
+  RepairStatus,
+  RepairStatusHistoryEntry
+} from '../../../src/shared/types';
 import { getSparePartById } from './inventoryService';
 
 export interface RepairPartInput {
   partId: number;
+  sourceType?: InventorySourceType;
+  sourceBatchId?: number | null;
   quantityRequired: number;
   quantityUsed: number;
 }
@@ -15,8 +24,11 @@ export interface CreateRepairInput {
   reportedIssue: string;
   diagnosisNotes?: string | null;
   status: RepairStatus;
+  estimatedCharges?: number;
   repairCharges: number;
   initialPayment?: number;
+  estimatedCompletionDate?: string | null;
+  warrantyDays?: number;
   parts?: RepairPartInput[];
 }
 
@@ -27,7 +39,10 @@ export interface UpdateRepairInput {
   reportedIssue: string;
   diagnosisNotes?: string | null;
   status: RepairStatus;
+  estimatedCharges?: number;
   repairCharges: number;
+  estimatedCompletionDate?: string | null;
+  warrantyDays?: number;
   parts?: RepairPartInput[];
 }
 
@@ -44,27 +59,217 @@ function generateRepairCode(db: Database.Database): string {
   return `REP-${String(row.nextId).padStart(4, '0')}`;
 }
 
-function returnStockAtCost(
+function recordStatusHistory(
+  db: Database.Database,
+  repairId: number,
+  fromStatus: string | null,
+  toStatus: string,
+  notes?: string | null
+): void {
+  db.prepare(
+    `INSERT INTO repair_status_history (repair_id, from_status, to_status, notes)
+     VALUES (?, ?, ?, ?)`
+  ).run(repairId, fromStatus, toStatus, notes ?? null);
+}
+
+function recalculateSparePartTotalAndAvg(db: Database.Database, partId: number): void {
+  const pur = db
+    .prepare(
+      `SELECT COALESCE(SUM(quantity_remaining), 0) AS qty,
+              COALESCE(SUM(quantity_remaining * unit_cost), 0) AS val
+       FROM part_purchases WHERE part_id = ? AND quantity_remaining > 0`
+    )
+    .get(partId) as { qty: number; val: number };
+
+  const rec = db
+    .prepare(
+      `SELECT COALESCE(SUM(quantity_remaining), 0) AS qty,
+              COALESCE(SUM(quantity_remaining * assigned_unit_cost), 0) AS val
+       FROM recovered_parts
+       WHERE part_id = ? AND quantity_remaining > 0 AND condition_status != 'Faulty'`
+    )
+    .get(partId) as { qty: number; val: number };
+
+  const totalQty = pur.qty + rec.qty;
+  const totalVal = pur.val + rec.val;
+  const nextAvg = totalQty > 0 ? totalVal / totalQty : 0;
+
+  db.prepare(
+    `UPDATE spare_parts
+     SET quantity_available = ?,
+         avg_unit_cost = CASE WHEN ? > 0 THEN ? ELSE avg_unit_cost END,
+         updated_at = datetime('now', 'localtime')
+     WHERE id = ?`
+  ).run(totalQty, totalQty, nextAvg, partId);
+}
+
+function deductFromSourceBatch(
   db: Database.Database,
   partId: number,
+  sourceType: InventorySourceType,
+  sourceBatchId: number | null,
+  qtyNeeded: number
+): Array<{ batchId: number; qty: number; unitCost: number }> {
+  if (qtyNeeded <= 0) return [];
+
+  const allocations: Array<{ batchId: number; qty: number; unitCost: number }> = [];
+  let remaining = qtyNeeded;
+
+  if (sourceType === 'recovered') {
+    if (sourceBatchId !== null) {
+      const batch = db
+        .prepare(
+          `SELECT id, quantity_remaining AS rem, assigned_unit_cost AS unitCost, condition_status AS cond
+           FROM recovered_parts WHERE id = ? AND part_id = ?`
+        )
+        .get(sourceBatchId, partId) as
+        | { id: number; rem: number; unitCost: number; cond: string }
+        | undefined;
+      if (!batch || batch.cond === 'Faulty') {
+        throw new Error('Selected recovered batch is unavailable or faulty.');
+      }
+      if (batch.rem < qtyNeeded) {
+        throw new Error(
+          `Insufficient recovered stock in batch #${batch.id} (available: ${batch.rem}, needed: ${qtyNeeded}).`
+        );
+      }
+      db.prepare(`UPDATE recovered_parts SET quantity_remaining = quantity_remaining - ? WHERE id = ?`).run(
+        qtyNeeded,
+        batch.id
+      );
+      allocations.push({ batchId: batch.id, qty: qtyNeeded, unitCost: batch.unitCost });
+      remaining = 0;
+    } else {
+      const batches = db
+        .prepare(
+          `SELECT id, quantity_remaining AS rem, assigned_unit_cost AS unitCost
+           FROM recovered_parts
+           WHERE part_id = ? AND quantity_remaining > 0 AND condition_status != 'Faulty'
+           ORDER BY date_recovered ASC, id ASC`
+        )
+        .all(partId) as Array<{ id: number; rem: number; unitCost: number }>;
+      for (const b of batches) {
+        if (remaining <= 0) break;
+        const take = Math.min(b.rem, remaining);
+        db.prepare(`UPDATE recovered_parts SET quantity_remaining = quantity_remaining - ? WHERE id = ?`).run(
+          take,
+          b.id
+        );
+        allocations.push({ batchId: b.id, qty: take, unitCost: b.unitCost });
+        remaining -= take;
+      }
+    }
+  } else {
+    if (sourceBatchId !== null) {
+      const batch = db
+        .prepare(
+          `SELECT id, quantity_remaining AS rem, unit_cost AS unitCost
+           FROM part_purchases WHERE id = ? AND part_id = ?`
+        )
+        .get(sourceBatchId, partId) as { id: number; rem: number; unitCost: number } | undefined;
+      if (!batch) throw new Error('Selected purchased batch not found.');
+      if (batch.rem < qtyNeeded) {
+        throw new Error(
+          `Insufficient purchased stock in batch #${batch.id} (available: ${batch.rem}, needed: ${qtyNeeded}).`
+        );
+      }
+      db.prepare(`UPDATE part_purchases SET quantity_remaining = quantity_remaining - ? WHERE id = ?`).run(
+        qtyNeeded,
+        batch.id
+      );
+      allocations.push({ batchId: batch.id, qty: qtyNeeded, unitCost: batch.unitCost });
+      remaining = 0;
+    } else {
+      const batches = db
+        .prepare(
+          `SELECT id, quantity_remaining AS rem, unit_cost AS unitCost
+           FROM part_purchases
+           WHERE part_id = ? AND quantity_remaining > 0
+           ORDER BY purchase_date ASC, id ASC`
+        )
+        .all(partId) as Array<{ id: number; rem: number; unitCost: number }>;
+      for (const b of batches) {
+        if (remaining <= 0) break;
+        const take = Math.min(b.rem, remaining);
+        db.prepare(`UPDATE part_purchases SET quantity_remaining = quantity_remaining - ? WHERE id = ?`).run(
+          take,
+          b.id
+        );
+        allocations.push({ batchId: b.id, qty: take, unitCost: b.unitCost });
+        remaining -= take;
+      }
+    }
+  }
+
+  if (remaining > 0) {
+    const part = getSparePartById(db, partId);
+    throw new Error(
+      `Insufficient ${sourceType} stock for "${part?.name || `Part #${partId}`}" (short by ${remaining}).`
+    );
+  }
+
+  recalculateSparePartTotalAndAvg(db, partId);
+  return allocations;
+}
+
+function returnToSourceBatch(
+  db: Database.Database,
+  partId: number,
+  sourceType: InventorySourceType,
+  sourceBatchId: number | null,
   returnQty: number,
   unitCost: number
 ): void {
   if (returnQty <= 0) return;
-  const part = getSparePartById(db, partId);
-  if (!part) throw new Error('Spare part not found.');
 
-  const newQty = part.quantityAvailable + returnQty;
-  const newAvg =
-    newQty > 0
-      ? (part.quantityAvailable * part.avgUnitCost + returnQty * unitCost) / newQty
-      : unitCost;
+  if (sourceType === 'recovered') {
+    if (sourceBatchId !== null) {
+      db.prepare(`UPDATE recovered_parts SET quantity_remaining = quantity_remaining + ? WHERE id = ?`).run(
+        returnQty,
+        sourceBatchId
+      );
+    } else {
+      const latest = db
+        .prepare(
+          `SELECT id FROM recovered_parts WHERE part_id = ? AND condition_status != 'Faulty' ORDER BY id DESC LIMIT 1`
+        )
+        .get(partId) as { id: number } | undefined;
+      if (latest) {
+        db.prepare(`UPDATE recovered_parts SET quantity_remaining = quantity_remaining + ? WHERE id = ?`).run(
+          returnQty,
+          latest.id
+        );
+      }
+    }
+  } else {
+    if (sourceBatchId !== null) {
+      db.prepare(`UPDATE part_purchases SET quantity_remaining = quantity_remaining + ? WHERE id = ?`).run(
+        returnQty,
+        sourceBatchId
+      );
+    } else {
+      const latest = db
+        .prepare(`SELECT id FROM part_purchases WHERE part_id = ? ORDER BY id DESC LIMIT 1`)
+        .get(partId) as { id: number } | undefined;
+      if (latest) {
+        db.prepare(`UPDATE part_purchases SET quantity_remaining = quantity_remaining + ? WHERE id = ?`).run(
+          returnQty,
+          latest.id
+        );
+      } else {
+        db.prepare(
+          `INSERT INTO part_purchases (part_id, quantity, quantity_remaining, unit_cost, total_cost, purchase_reference, purchase_date, notes)
+           VALUES (?, ?, ?, ?, ?, 'RETURN', date('now', 'localtime'), 'Returned from repair')`
+        ).run(partId, returnQty, returnQty, unitCost, returnQty * unitCost);
+      }
+    }
+  }
 
-  db.prepare(
-    `UPDATE spare_parts
-     SET quantity_available = ?, avg_unit_cost = ?, updated_at = datetime('now', 'localtime')
-     WHERE id = ?`
-  ).run(newQty, newAvg, partId);
+  recalculateSparePartTotalAndAvg(db, partId);
+}
+
+function keyForPartLine(partId: number, sourceType: InventorySourceType, sourceBatchId: number | null): string {
+  return `${partId}:${sourceType}:${sourceBatchId ?? 'auto'}`;
 }
 
 function syncRepairParts(
@@ -74,55 +279,84 @@ function syncRepairParts(
 ): number {
   const existingRows = db
     .prepare(
-      `SELECT id, part_id AS partId, quantity_required AS quantityRequired,
-              quantity_used AS quantityUsed, unit_cost_at_use AS unitCostAtUse,
-              total_cost AS totalCost
+      `SELECT id, part_id AS partId, source_type AS sourceType, source_batch_id AS sourceBatchId,
+              quantity_required AS quantityRequired, quantity_used AS quantityUsed,
+              unit_cost_at_use AS unitCostAtUse, total_cost AS totalCost
        FROM repair_parts WHERE repair_id = ?`
     )
     .all(repairId) as Array<{
     id: number;
     partId: number;
+    sourceType: InventorySourceType;
+    sourceBatchId: number | null;
     quantityRequired: number;
     quantityUsed: number;
     unitCostAtUse: number;
     totalCost: number;
   }>;
 
-  const existingByPart = new Map(existingRows.map((r) => [r.partId, r]));
-  const incomingByPart = new Map<number, RepairPartInput>();
+  const existingByKey = new Map(
+    existingRows.map((r) => [keyForPartLine(r.partId, r.sourceType, r.sourceBatchId), r])
+  );
+  const incomingByKey = new Map<
+    string,
+    {
+      partId: number;
+      sourceType: InventorySourceType;
+      sourceBatchId: number | null;
+      quantityRequired: number;
+      quantityUsed: number;
+    }
+  >();
 
   for (const item of incomingParts) {
     const req = Math.max(0, Math.floor(item.quantityRequired));
     const used = Math.max(0, Math.floor(item.quantityUsed));
     if (req === 0 && used === 0) continue;
-    const prev = incomingByPart.get(item.partId);
+    const sourceType: InventorySourceType = item.sourceType === 'recovered' ? 'recovered' : 'purchased';
+    const sourceBatchId = item.sourceBatchId ?? null;
+    const k = keyForPartLine(item.partId, sourceType, sourceBatchId);
+    const prev = incomingByKey.get(k);
     if (prev) {
       prev.quantityRequired += req;
       prev.quantityUsed += used;
     } else {
-      incomingByPart.set(item.partId, {
+      incomingByKey.set(k, {
         partId: item.partId,
+        sourceType,
+        sourceBatchId,
         quantityRequired: req,
         quantityUsed: used
       });
     }
   }
 
-  // Handle removals or reductions first so stock returns happen before new deductions
+  // Process reductions/removals first
   for (const oldRow of existingRows) {
-    const next = incomingByPart.get(oldRow.partId);
+    const k = keyForPartLine(oldRow.partId, oldRow.sourceType, oldRow.sourceBatchId);
+    const next = incomingByKey.get(k);
     const nextUsed = next ? next.quantityUsed : 0;
     const delta = nextUsed - oldRow.quantityUsed;
 
     if (delta < 0) {
       const returnQty = Math.abs(delta);
-      returnStockAtCost(db, oldRow.partId, returnQty, oldRow.unitCostAtUse);
+      returnToSourceBatch(
+        db,
+        oldRow.partId,
+        oldRow.sourceType,
+        oldRow.sourceBatchId,
+        returnQty,
+        oldRow.unitCostAtUse
+      );
       db.prepare(
-        `INSERT INTO part_consumption (repair_id, part_id, quantity_delta, unit_cost, total_cost, reason)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO part_consumption
+          (repair_id, part_id, source_type, source_batch_id, quantity_delta, unit_cost, total_cost, reason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         repairId,
         oldRow.partId,
+        oldRow.sourceType,
+        oldRow.sourceBatchId,
         -returnQty,
         oldRow.unitCostAtUse,
         -returnQty * oldRow.unitCostAtUse,
@@ -137,39 +371,54 @@ function syncRepairParts(
 
   let totalPartsCost = 0;
 
-  for (const item of incomingByPart.values()) {
+  for (const [k, item] of incomingByKey.entries()) {
     const part = getSparePartById(db, item.partId);
     if (!part) throw new Error(`Spare part #${item.partId} not found.`);
 
-    const oldRow = existingByPart.get(item.partId);
+    const oldRow = existingByKey.get(k);
     const oldUsed = oldRow ? oldRow.quantityUsed : 0;
     const delta = item.quantityUsed - oldUsed;
 
-    let unitCostAtUse = oldRow ? oldRow.unitCostAtUse : part.avgUnitCost;
+    let unitCostAtUse = oldRow
+      ? oldRow.unitCostAtUse
+      : item.sourceType === 'recovered'
+        ? part.recoveredAvgCost || part.avgUnitCost
+        : part.purchasedAvgCost || part.avgUnitCost;
     let rowTotalCost = oldRow ? oldRow.totalCost : 0;
+    let resolvedBatchId = item.sourceBatchId;
 
     if (delta > 0) {
-      if (part.quantityAvailable < delta) {
-        throw new Error(
-          `Insufficient stock for "${part.name}" (available: ${part.quantityAvailable}, needed: ${delta}).`
+      const allocations = deductFromSourceBatch(
+        db,
+        item.partId,
+        item.sourceType,
+        item.sourceBatchId,
+        delta
+      );
+      let deltaCost = 0;
+      for (const alloc of allocations) {
+        const allocCost = alloc.qty * alloc.unitCost;
+        deltaCost += allocCost;
+        if (resolvedBatchId === null) resolvedBatchId = alloc.batchId;
+
+        db.prepare(
+          `INSERT INTO part_consumption
+            (repair_id, part_id, source_type, source_batch_id, quantity_delta, unit_cost, total_cost, reason)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          repairId,
+          item.partId,
+          item.sourceType,
+          alloc.batchId,
+          alloc.qty,
+          alloc.unitCost,
+          allocCost,
+          `Used in repair (${item.sourceType})`
         );
       }
-      const consumeUnitCost = part.avgUnitCost;
-      const consumeTotal = delta * consumeUnitCost;
 
-      db.prepare(
-        `UPDATE spare_parts
-         SET quantity_available = quantity_available - ?, updated_at = datetime('now', 'localtime')
-         WHERE id = ?`
-      ).run(delta, part.id);
-
-      db.prepare(
-        `INSERT INTO part_consumption (repair_id, part_id, quantity_delta, unit_cost, total_cost, reason)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(repairId, part.id, delta, consumeUnitCost, consumeTotal, 'Used in repair');
-
-      rowTotalCost = (oldRow ? oldRow.totalCost : 0) + consumeTotal;
-      unitCostAtUse = item.quantityUsed > 0 ? rowTotalCost / item.quantityUsed : consumeUnitCost;
+      rowTotalCost = (oldRow ? oldRow.totalCost : 0) + deltaCost;
+      unitCostAtUse = item.quantityUsed > 0 ? rowTotalCost / item.quantityUsed : unitCostAtUse;
     } else if (delta < 0) {
       rowTotalCost = item.quantityUsed * unitCostAtUse;
     }
@@ -186,11 +435,13 @@ function syncRepairParts(
     } else {
       db.prepare(
         `INSERT INTO repair_parts
-          (repair_id, part_id, quantity_required, quantity_used, unit_cost_at_use, total_cost)
-         VALUES (?, ?, ?, ?, ?, ?)`
+          (repair_id, part_id, source_type, source_batch_id, quantity_required, quantity_used, unit_cost_at_use, total_cost)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         repairId,
         item.partId,
+        item.sourceType,
+        resolvedBatchId,
         item.quantityRequired,
         item.quantityUsed,
         unitCostAtUse,
@@ -217,6 +468,8 @@ export function createRepair(db: Database.Database, input: CreateRepairInput): R
   if (initialPayment > input.repairCharges) {
     throw new Error('Initial payment cannot exceed repair charges.');
   }
+  const estimatedCharges = input.estimatedCharges ?? input.repairCharges;
+  const warrantyDays = Math.max(0, Math.floor(input.warrantyDays ?? 0));
 
   const tx = db.transaction(() => {
     const code = generateRepairCode(db);
@@ -227,8 +480,9 @@ export function createRepair(db: Database.Database, input: CreateRepairInput): R
       .prepare(
         `INSERT INTO repairs
           (repair_code, customer_id, mobile_brand, mobile_model, reported_issue, diagnosis_notes,
-           status, repair_charges, parts_cost, paid_amount, delivered_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+           status, estimated_charges, repair_charges, parts_cost, paid_amount,
+           estimated_completion_date, warranty_days, delivered_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
       )
       .run(
         code,
@@ -238,12 +492,16 @@ export function createRepair(db: Database.Database, input: CreateRepairInput): R
         input.reportedIssue.trim(),
         input.diagnosisNotes?.trim() || null,
         input.status,
+        estimatedCharges,
         input.repairCharges,
         initialPayment,
+        input.estimatedCompletionDate?.trim() || null,
+        warrantyDays,
         deliveredAt
       );
 
     const repairId = Number(info.lastInsertRowid);
+    recordStatusHistory(db, repairId, null, input.status, 'Repair job created');
     syncRepairParts(db, repairId, input.parts ?? []);
 
     if (initialPayment > 0) {
@@ -291,10 +549,14 @@ export function updateRepair(
       deliveredAt = null;
     }
 
+    const estimatedCharges = input.estimatedCharges ?? existing.estimatedCharges;
+    const warrantyDays = Math.max(0, Math.floor(input.warrantyDays ?? existing.warrantyDays));
+
     db.prepare(
       `UPDATE repairs
        SET customer_id = ?, mobile_brand = ?, mobile_model = ?, reported_issue = ?,
-           diagnosis_notes = ?, status = ?, repair_charges = ?, delivered_at = ?,
+           diagnosis_notes = ?, status = ?, estimated_charges = ?, repair_charges = ?,
+           estimated_completion_date = ?, warranty_days = ?, delivered_at = ?,
            updated_at = datetime('now', 'localtime')
        WHERE id = ?`
     ).run(
@@ -304,10 +566,17 @@ export function updateRepair(
       input.reportedIssue.trim(),
       input.diagnosisNotes?.trim() || null,
       input.status,
+      estimatedCharges,
       input.repairCharges,
+      input.estimatedCompletionDate?.trim() || null,
+      warrantyDays,
       deliveredAt,
       id
     );
+
+    if (existing.status !== input.status) {
+      recordStatusHistory(db, id, existing.status, input.status, 'Updated via repair edit');
+    }
 
     if (input.parts) {
       syncRepairParts(db, id, input.parts);
@@ -324,22 +593,30 @@ export function updateRepairStatus(
   id: number,
   status: RepairStatus
 ): Repair {
-  const existing = getRepairById(db, id);
-  if (!existing) throw new Error('Repair not found.');
-  if (existing.isCancelled) throw new Error('Cancelled repairs cannot change status.');
+  const tx = db.transaction(() => {
+    const existing = getRepairById(db, id);
+    if (!existing) throw new Error('Repair not found.');
+    if (existing.isCancelled) throw new Error('Cancelled repairs cannot change status.');
 
-  const deliveredAt =
-    status === 'Delivered'
-      ? existing.deliveredAt ?? new Date().toISOString().slice(0, 19).replace('T', ' ')
-      : null;
+    const deliveredAt =
+      status === 'Delivered'
+        ? existing.deliveredAt ?? new Date().toISOString().slice(0, 19).replace('T', ' ')
+        : null;
 
-  db.prepare(
-    `UPDATE repairs
-     SET status = ?, delivered_at = ?, updated_at = datetime('now', 'localtime')
-     WHERE id = ?`
-  ).run(status, deliveredAt, id);
+    db.prepare(
+      `UPDATE repairs
+       SET status = ?, delivered_at = ?, updated_at = datetime('now', 'localtime')
+       WHERE id = ?`
+    ).run(status, deliveredAt, id);
 
-  return getRepairById(db, id)!;
+    if (existing.status !== status) {
+      recordStatusHistory(db, id, existing.status, status, 'Status updated');
+    }
+
+    return getRepairById(db, id)!;
+  });
+
+  return tx();
 }
 
 export function cancelRepair(
@@ -362,13 +639,23 @@ export function cancelRepair(
     if (input.returnPartsToStock && existing.parts && existing.parts.length > 0) {
       for (const p of existing.parts) {
         if (p.quantityUsed > 0) {
-          returnStockAtCost(db, p.partId, p.quantityUsed, p.unitCostAtUse);
+          returnToSourceBatch(
+            db,
+            p.partId,
+            p.sourceType,
+            p.sourceBatchId,
+            p.quantityUsed,
+            p.unitCostAtUse
+          );
           db.prepare(
-            `INSERT INTO part_consumption (repair_id, part_id, quantity_delta, unit_cost, total_cost, reason)
-             VALUES (?, ?, ?, ?, ?, ?)`
+            `INSERT INTO part_consumption
+              (repair_id, part_id, source_type, source_batch_id, quantity_delta, unit_cost, total_cost, reason)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             id,
             p.partId,
+            p.sourceType,
+            p.sourceBatchId,
             -p.quantityUsed,
             p.unitCostAtUse,
             -p.quantityUsed * p.unitCostAtUse,
@@ -395,6 +682,8 @@ export function cancelRepair(
        WHERE id = ?`
     ).run(reason, input.refundAmount, id);
 
+    recordStatusHistory(db, id, existing.status, 'Cancelled', reason);
+
     return getRepairById(db, id)!;
   });
 
@@ -415,10 +704,13 @@ export function getRepairById(db: Database.Database, id: number): Repair | null 
         r.reported_issue AS reportedIssue,
         r.diagnosis_notes AS diagnosisNotes,
         r.status,
+        r.estimated_charges AS estimatedCharges,
         r.repair_charges AS repairCharges,
         r.parts_cost AS partsCost,
         r.paid_amount AS paidAmount,
         CASE WHEN r.is_cancelled = 1 THEN 0 ELSE MAX(0, r.repair_charges - r.paid_amount) END AS outstandingBalance,
+        r.estimated_completion_date AS estimatedCompletionDate,
+        r.warranty_days AS warrantyDays,
         r.is_cancelled AS isCancelled,
         r.cancelled_at AS cancelledAt,
         r.cancel_reason AS cancelReason,
@@ -429,7 +721,9 @@ export function getRepairById(db: Database.Database, id: number): Repair | null 
        JOIN customers c ON c.id = r.customer_id
        WHERE r.id = ?`
     )
-    .get(id) as (Omit<Repair, 'isCancelled' | 'parts'> & { isCancelled: number }) | undefined;
+    .get(id) as
+    | (Omit<Repair, 'isCancelled' | 'parts' | 'statusHistory' | 'payments'> & { isCancelled: number })
+    | undefined;
 
   if (!row) return null;
 
@@ -439,6 +733,8 @@ export function getRepairById(db: Database.Database, id: number): Repair | null 
         rp.id,
         rp.part_id AS partId,
         sp.name AS partName,
+        rp.source_type AS sourceType,
+        rp.source_batch_id AS sourceBatchId,
         rp.quantity_required AS quantityRequired,
         rp.quantity_used AS quantityUsed,
         rp.unit_cost_at_use AS unitCostAtUse,
@@ -451,10 +747,48 @@ export function getRepairById(db: Database.Database, id: number): Repair | null 
     )
     .all(id) as RepairPartItem[];
 
+  const statusHistory = db
+    .prepare(
+      `SELECT
+        id,
+        repair_id AS repairId,
+        from_status AS fromStatus,
+        to_status AS toStatus,
+        notes,
+        changed_at AS changedAt
+       FROM repair_status_history
+       WHERE repair_id = ?
+       ORDER BY id ASC`
+    )
+    .all(id) as RepairStatusHistoryEntry[];
+
+  const payments = db
+    .prepare(
+      `SELECT
+        cp.id,
+        cp.customer_id AS customerId,
+        c.name AS customerName,
+        cp.repair_id AS repairId,
+        r.repair_code AS repairCode,
+        cp.amount,
+        cp.payment_type AS paymentType,
+        cp.payment_date AS paymentDate,
+        cp.notes,
+        cp.created_at AS createdAt
+       FROM customer_payments cp
+       JOIN customers c ON c.id = cp.customer_id
+       LEFT JOIN repairs r ON r.id = cp.repair_id
+       WHERE cp.repair_id = ?
+       ORDER BY cp.id DESC`
+    )
+    .all(id) as CustomerPayment[];
+
   return {
     ...row,
     isCancelled: Boolean(row.isCancelled),
-    parts
+    parts,
+    statusHistory,
+    payments
   };
 }
 
@@ -480,10 +814,13 @@ export function listRepairs(
         r.reported_issue AS reportedIssue,
         r.diagnosis_notes AS diagnosisNotes,
         r.status,
+        r.estimated_charges AS estimatedCharges,
         r.repair_charges AS repairCharges,
         r.parts_cost AS partsCost,
         r.paid_amount AS paidAmount,
         CASE WHEN r.is_cancelled = 1 THEN 0 ELSE MAX(0, r.repair_charges - r.paid_amount) END AS outstandingBalance,
+        r.estimated_completion_date AS estimatedCompletionDate,
+        r.warranty_days AS warrantyDays,
         r.is_cancelled AS isCancelled,
         r.cancelled_at AS cancelledAt,
         r.cancel_reason AS cancelReason,

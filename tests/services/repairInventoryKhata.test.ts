@@ -107,7 +107,7 @@ describe('Core POS Business Logic (Scenarios A, B, C, D)', () => {
 
     parts = listSpareParts(db);
     expect(parts[0].quantityAvailable).toBe(5);
-    expect(repair.partsCost).toBe(11000);
+    expect(repair.partsCost).toBe(10000);
 
     // Edit repair without changing quantityUsed -> should NOT deduct again
     updateRepair(db, repair.id, {
@@ -144,7 +144,7 @@ describe('Core POS Business Logic (Scenarios A, B, C, D)', () => {
         repairCharges: 18500,
         parts: [{ partId: part.id, quantityRequired: 10, quantityUsed: 10 }]
       })
-    ).toThrow(/insufficient stock/i);
+    ).toThrow(/insufficient.*stock/i);
 
     // Stock adjustment cannot go negative
     expect(() => adjustSparePartStock(db, part.id, -10, 'Damaged')).toThrow(/negative/i);

@@ -10,10 +10,10 @@ import { Button, Card, ConfirmDialog, Input, Select } from '../components/ui';
 import { formatDateTime } from '../utils/format';
 
 const THEME_OPTIONS: Array<{ id: ThemeName; label: string; swatch: string }> = [
-  { id: 'blue', label: 'Blue (Cobalt & Steel)', swatch: '#1d4ed8' },
-  { id: 'red', label: 'Red (Crimson & Burgundy)', swatch: '#9f1239' },
+  { id: 'blue', label: 'Blue (Midnight & Cobalt)', swatch: '#1d4ed8' },
+  { id: 'red', label: 'Red (Oxblood & Crimson)', swatch: '#9f1239' },
   { id: 'green', label: 'Green (Forest & Emerald)', swatch: '#047857' },
-  { id: 'monochrome', label: 'Monochrome (Black & Grey)', swatch: '#18181b' }
+  { id: 'monochrome', label: 'Monochrome (Graphite & Ivory)', swatch: '#18181b' }
 ];
 
 export function SettingsPage({
@@ -89,6 +89,15 @@ export function SettingsPage({
     }
   };
 
+  const handleReducedMotionToggle = async (reducedMotion: boolean) => {
+    try {
+      const updated = await window.posApi.updateSettings({ reducedMotion });
+      onSettingsUpdated(updated);
+    } catch (err) {
+      onNotifyError(err instanceof Error ? err.message : 'Failed to update motion preference.');
+    }
+  };
+
   const handleChooseBackupDir = async () => {
     try {
       const updated = await window.posApi.chooseBackupDir();
@@ -146,7 +155,7 @@ export function SettingsPage({
   const handleExportAll = async () => {
     try {
       const res = await window.posApi.exportAllExcel();
-      if (res) onNotifySuccess('Complete Excel workbook exported.');
+      if (res) onNotifySuccess('Complete 13-sheet Excel workbook exported.');
     } catch (err) {
       onNotifyError(err instanceof Error ? err.message : 'Export failed.');
     }
@@ -194,9 +203,9 @@ export function SettingsPage({
         </form>
       </Card>
 
-      {/* Theme & Appearance */}
-      <Card className="p-5">
-        <h2 className="mb-3.5 text-sm font-semibold">Theme & Appearance</h2>
+      {/* Theme, Appearance & Motion */}
+      <Card className="p-5 space-y-4">
+        <h2 className="text-sm font-semibold">Theme, Appearance & Motion</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <div className="mb-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -214,7 +223,7 @@ export function SettingsPage({
                       borderColor: active ? 'var(--accent)' : 'var(--border-strong)',
                       backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface)'
                     }}
-                    className="flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs font-medium"
+                    className="kl-interactive flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs font-medium"
                   >
                     <span
                       className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
@@ -227,7 +236,7 @@ export function SettingsPage({
             </div>
           </div>
 
-          <div>
+          <div className="space-y-3">
             <Select
               label="Appearance Mode"
               value={settings.appearance}
@@ -236,6 +245,15 @@ export function SettingsPage({
               <option value="light">Light Mode</option>
               <option value="dark">Dark Mode</option>
             </Select>
+
+            <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <input
+                type="checkbox"
+                checked={settings.reducedMotion}
+                onChange={(e) => handleReducedMotionToggle(e.target.checked)}
+              />
+              Reduce decorative motion & animations
+            </label>
           </div>
         </div>
       </Card>

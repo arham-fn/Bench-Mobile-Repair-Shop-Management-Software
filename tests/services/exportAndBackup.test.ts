@@ -84,10 +84,13 @@ describe('Excel Export, Backup/Restore, and PDF Invoice (Scenarios E, F, G)', ()
       'Repair Parts',
       'Spare Parts Inventory',
       'Parts Purchases',
+      'Donor Phones',
+      'Recovered Parts',
       'Parts Consumption',
       'Khata Balances',
       'Customer Payments',
-      'Expenses'
+      'Expenses',
+      'Cashbook'
     ]);
 
     const customersSheet = wb.getWorksheet('Customers')!;

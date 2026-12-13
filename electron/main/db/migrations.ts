@@ -196,11 +196,114 @@ const MIGRATIONS: Migration[] = [
         ['theme', 'blue'],
         ['appearance', 'light'],
         ['backupDir', options.defaultBackupDir],
-        ['lastBackupAt', '']
+        ['lastBackupAt', ''],
+        ['reducedMotion', 'false']
       ];
       for (const [k, v] of defaults) {
         insertSetting.run(k, v);
       }
+    }
+  },
+  {
+    version: 2,
+    name: 'workshop_expansion_two_source_inventory_and_cashbook',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE customers ADD COLUMN notes TEXT;
+
+        ALTER TABLE repairs ADD COLUMN estimated_completion_date TEXT;
+        ALTER TABLE repairs ADD COLUMN estimated_charges REAL NOT NULL DEFAULT 0;
+        ALTER TABLE repairs ADD COLUMN warranty_days INTEGER NOT NULL DEFAULT 0;
+        UPDATE repairs SET estimated_charges = repair_charges WHERE estimated_charges = 0;
+
+        CREATE TABLE IF NOT EXISTS repair_status_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          repair_id INTEGER NOT NULL REFERENCES repairs(id) ON DELETE CASCADE,
+          from_status TEXT,
+          to_status TEXT NOT NULL,
+          notes TEXT,
+          changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_repair_status_history_repair_id ON repair_status_history(repair_id);
+
+        INSERT INTO repair_status_history (repair_id, from_status, to_status, notes, changed_at)
+        SELECT id, NULL, status, 'Initial status', created_at FROM repairs
+        WHERE NOT EXISTS (SELECT 1 FROM repair_status_history rsh WHERE rsh.repair_id = repairs.id);
+
+        ALTER TABLE part_purchases ADD COLUMN quantity_remaining INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE part_purchases ADD COLUMN purchase_reference TEXT;
+        UPDATE part_purchases SET quantity_remaining = quantity WHERE quantity_remaining = 0;
+
+        CREATE TABLE IF NOT EXISTS donor_phones (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          donor_code TEXT NOT NULL UNIQUE,
+          mobile_brand TEXT NOT NULL,
+          mobile_model TEXT NOT NULL,
+          imei_or_serial TEXT,
+          acquisition_date TEXT NOT NULL,
+          acquisition_source TEXT,
+          acquisition_cost REAL NOT NULL DEFAULT 0 CHECK (acquisition_cost >= 0),
+          notes TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+
+        CREATE TABLE IF NOT EXISTS recovered_parts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          donor_phone_id INTEGER NOT NULL REFERENCES donor_phones(id) ON DELETE RESTRICT,
+          part_id INTEGER NOT NULL REFERENCES spare_parts(id) ON DELETE RESTRICT,
+          quantity_recovered INTEGER NOT NULL CHECK (quantity_recovered > 0),
+          quantity_remaining INTEGER NOT NULL DEFAULT 0 CHECK (quantity_remaining >= 0),
+          condition_status TEXT NOT NULL CHECK (condition_status IN ('Tested', 'Untested', 'Faulty')),
+          assigned_unit_cost REAL NOT NULL DEFAULT 0 CHECK (assigned_unit_cost >= 0),
+          total_allocated_cost REAL NOT NULL DEFAULT 0 CHECK (total_allocated_cost >= 0),
+          date_recovered TEXT NOT NULL,
+          notes TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_recovered_parts_donor ON recovered_parts(donor_phone_id);
+        CREATE INDEX IF NOT EXISTS idx_recovered_parts_part ON recovered_parts(part_id);
+
+        ALTER TABLE part_consumption ADD COLUMN source_type TEXT NOT NULL DEFAULT 'purchased';
+        ALTER TABLE part_consumption ADD COLUMN source_batch_id INTEGER;
+
+        CREATE TABLE repair_parts_v2 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          repair_id INTEGER NOT NULL REFERENCES repairs(id) ON DELETE CASCADE,
+          part_id INTEGER NOT NULL REFERENCES spare_parts(id) ON DELETE RESTRICT,
+          source_type TEXT NOT NULL DEFAULT 'purchased' CHECK (source_type IN ('purchased', 'recovered')),
+          source_batch_id INTEGER,
+          quantity_required INTEGER NOT NULL DEFAULT 0 CHECK (quantity_required >= 0),
+          quantity_used INTEGER NOT NULL DEFAULT 0 CHECK (quantity_used >= 0),
+          unit_cost_at_use REAL NOT NULL DEFAULT 0 CHECK (unit_cost_at_use >= 0),
+          total_cost REAL NOT NULL DEFAULT 0 CHECK (total_cost >= 0),
+          created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+
+        INSERT INTO repair_parts_v2
+          (id, repair_id, part_id, source_type, source_batch_id, quantity_required, quantity_used, unit_cost_at_use, total_cost, created_at, updated_at)
+        SELECT id, repair_id, part_id, 'purchased', NULL, quantity_required, quantity_used, unit_cost_at_use, total_cost, created_at, updated_at
+        FROM repair_parts;
+
+        DROP TABLE repair_parts;
+        ALTER TABLE repair_parts_v2 RENAME TO repair_parts;
+        CREATE INDEX IF NOT EXISTS idx_repair_parts_repair_id ON repair_parts(repair_id);
+
+        CREATE TABLE IF NOT EXISTS cashbook_entries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          entry_date TEXT NOT NULL,
+          direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+          description TEXT NOT NULL,
+          category TEXT NOT NULL,
+          amount REAL NOT NULL CHECK (amount >= 0),
+          notes TEXT,
+          is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+          created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_cashbook_entries_date ON cashbook_entries(entry_date);
+
+        INSERT OR IGNORE INTO settings (key, value) VALUES ('reducedMotion', 'false');
+      `);
     }
   }
 ];

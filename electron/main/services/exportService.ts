@@ -1,10 +1,13 @@
 import type Database from 'better-sqlite3';
 import ExcelJS from 'exceljs';
+import { getCashbookSummary } from './cashbookService';
 import { listCustomers } from './customerService';
 import { listExpenses } from './expenseService';
 import {
+  listDonorPhones,
   listPartConsumption,
   listPartPurchases,
+  listRecoveredParts,
   listSpareParts
 } from './inventoryService';
 import { listRepairs } from './repairService';
@@ -18,7 +21,7 @@ function styleHeaderRow(ws: ExcelJS.Worksheet, columnCount: number): void {
   header.fill = {
     type: 'pattern',
     pattern: 'solid',
-    fgColor: { argb: 'FF1E3A5F' }
+    fgColor: { argb: 'FF0F1E36' }
   };
   header.alignment = { vertical: 'middle', horizontal: 'left' };
   header.height = 24;
@@ -53,7 +56,11 @@ export async function exportAllBusinessData(
 
   const exportedAt = new Date().toLocaleString('en-PK');
   const today = new Date().toISOString().slice(0, 10);
-  const report = getFinancialReport(db, { startDate: '2000-01-01', endDate: '2099-12-31', referenceToday: today });
+  const report = getFinancialReport(db, {
+    startDate: '2000-01-01',
+    endDate: '2099-12-31',
+    referenceToday: today
+  });
 
   // 1. Business Summary
   const summaryWs = wb.addWorksheet('Business Summary');
@@ -74,11 +81,13 @@ export async function exportAllBusinessData(
     { metric: 'All-Time Parts Cost (COGS)', value: report.partsCostInRange },
     { metric: 'All-Time Operating Expenses', value: report.operatingExpensesInRange },
     { metric: 'All-Time Estimated Net Profit', value: report.estimatedNetProfitInRange },
+    { metric: 'Purchased Inventory Valuation', value: report.inventoryValuation.purchasedValue },
+    { metric: 'Recovered Inventory Valuation', value: report.inventoryValuation.recoveredValue },
     { metric: 'Delivered Repairs Count', value: report.deliveredRepairsCount }
   ];
   summaryRows.forEach((r, idx) => {
     const row = summaryWs.addRow(r);
-    if (idx >= 2 && idx <= 11) {
+    if (idx >= 2 && idx <= 13) {
       row.getCell(2).numFmt = PKR_FORMAT;
     }
   });
@@ -96,10 +105,11 @@ export async function exportAllBusinessData(
     { header: 'Total Billed (PKR)', key: 'totalBilled', style: { numFmt: PKR_FORMAT } },
     { header: 'Total Paid (PKR)', key: 'totalPaid', style: { numFmt: PKR_FORMAT } },
     { header: 'Outstanding (PKR)', key: 'outstandingBalance', style: { numFmt: PKR_FORMAT } },
+    { header: 'Notes', key: 'notes' },
     { header: 'Created At', key: 'createdAt' }
   ];
   customers.forEach((c) => custWs.addRow(c));
-  styleHeaderRow(custWs, 8);
+  styleHeaderRow(custWs, 9);
   autoFitColumns(custWs);
 
   // 3. Repairs
@@ -113,8 +123,11 @@ export async function exportAllBusinessData(
     { header: 'Model', key: 'mobileModel' },
     { header: 'Issue', key: 'reportedIssue' },
     { header: 'Status', key: 'status' },
+    { header: 'Est. Completion', key: 'estimatedCompletionDate' },
+    { header: 'Warranty (Days)', key: 'warrantyDays' },
     { header: 'Cancelled', key: 'cancelledLabel' },
-    { header: 'Charges (PKR)', key: 'repairCharges', style: { numFmt: PKR_FORMAT } },
+    { header: 'Estimated Charges (PKR)', key: 'estimatedCharges', style: { numFmt: PKR_FORMAT } },
+    { header: 'Final Charges (PKR)', key: 'repairCharges', style: { numFmt: PKR_FORMAT } },
     { header: 'Parts Cost (PKR)', key: 'partsCost', style: { numFmt: PKR_FORMAT } },
     { header: 'Paid (PKR)', key: 'paidAmount', style: { numFmt: PKR_FORMAT } },
     { header: 'Balance (PKR)', key: 'outstandingBalance', style: { numFmt: PKR_FORMAT } },
@@ -124,13 +137,13 @@ export async function exportAllBusinessData(
   repairs.forEach((r) =>
     repairsWs.addRow({ ...r, cancelledLabel: r.isCancelled ? 'Yes' : 'No' })
   );
-  styleHeaderRow(repairsWs, 14);
+  styleHeaderRow(repairsWs, 17);
   autoFitColumns(repairsWs);
 
   // 4. Repair Parts
   const repairParts = db
     .prepare(
-      `SELECT r.repair_code AS repairCode, sp.name AS partName,
+      `SELECT r.repair_code AS repairCode, sp.name AS partName, rp.source_type AS sourceType,
               rp.quantity_required AS quantityRequired, rp.quantity_used AS quantityUsed,
               rp.unit_cost_at_use AS unitCostAtUse, rp.total_cost AS totalCost
        FROM repair_parts rp
@@ -143,13 +156,14 @@ export async function exportAllBusinessData(
   rpWs.columns = [
     { header: 'Repair Code', key: 'repairCode' },
     { header: 'Part Name', key: 'partName' },
+    { header: 'Source', key: 'sourceType' },
     { header: 'Qty Required', key: 'quantityRequired' },
     { header: 'Qty Used', key: 'quantityUsed' },
     { header: 'Unit Cost (PKR)', key: 'unitCostAtUse', style: { numFmt: PKR_FORMAT } },
     { header: 'Total Cost (PKR)', key: 'totalCost', style: { numFmt: PKR_FORMAT } }
   ];
   repairParts.forEach((row) => rpWs.addRow(row));
-  styleHeaderRow(rpWs, 6);
+  styleHeaderRow(rpWs, 7);
   autoFitColumns(rpWs);
 
   // 5. Spare Parts Inventory
@@ -160,13 +174,16 @@ export async function exportAllBusinessData(
     { header: 'Part Name', key: 'name' },
     { header: 'Category', key: 'category' },
     { header: 'Compatible Model', key: 'compatibleModel' },
-    { header: 'Available Qty', key: 'quantityAvailable' },
+    { header: 'Purchased Qty', key: 'purchasedQuantity' },
+    { header: 'Recovered Qty', key: 'recoveredQuantity' },
+    { header: 'Total Available', key: 'quantityAvailable' },
     { header: 'Min Threshold', key: 'minStockThreshold' },
-    { header: 'Last Purchase Cost', key: 'lastPurchaseCost', style: { numFmt: PKR_FORMAT } },
-    { header: 'Avg Unit Cost', key: 'avgUnitCost', style: { numFmt: PKR_FORMAT } }
+    { header: 'Purchased Avg Cost', key: 'purchasedAvgCost', style: { numFmt: PKR_FORMAT } },
+    { header: 'Recovered Avg Cost', key: 'recoveredAvgCost', style: { numFmt: PKR_FORMAT } },
+    { header: 'Blended Avg Cost', key: 'avgUnitCost', style: { numFmt: PKR_FORMAT } }
   ];
   parts.forEach((p) => invWs.addRow(p));
-  styleHeaderRow(invWs, 8);
+  styleHeaderRow(invWs, 11);
   autoFitColumns(invWs);
 
   // 6. Parts Purchases
@@ -174,8 +191,10 @@ export async function exportAllBusinessData(
   const purWs = wb.addWorksheet('Parts Purchases');
   purWs.columns = [
     { header: 'ID', key: 'id' },
+    { header: 'Reference', key: 'purchaseReference' },
     { header: 'Part Name', key: 'partName' },
-    { header: 'Quantity', key: 'quantity' },
+    { header: 'Qty Purchased', key: 'quantity' },
+    { header: 'Qty Remaining', key: 'quantityRemaining' },
     { header: 'Unit Cost (PKR)', key: 'unitCost', style: { numFmt: PKR_FORMAT } },
     { header: 'Total Cost (PKR)', key: 'totalCost', style: { numFmt: PKR_FORMAT } },
     { header: 'Supplier', key: 'supplier' },
@@ -183,16 +202,56 @@ export async function exportAllBusinessData(
     { header: 'Notes', key: 'notes' }
   ];
   purchases.forEach((p) => purWs.addRow(p));
-  styleHeaderRow(purWs, 8);
+  styleHeaderRow(purWs, 10);
   autoFitColumns(purWs);
 
-  // 7. Parts Consumption
+  // 7. Donor Phones
+  const donors = listDonorPhones(db);
+  const donWs = wb.addWorksheet('Donor Phones');
+  donWs.columns = [
+    { header: 'Donor Code', key: 'donorCode' },
+    { header: 'Brand', key: 'mobileBrand' },
+    { header: 'Model', key: 'mobileModel' },
+    { header: 'IMEI / Serial', key: 'imeiOrSerial' },
+    { header: 'Acquisition Date', key: 'acquisitionDate' },
+    { header: 'Source', key: 'acquisitionSource' },
+    { header: 'Acquisition Cost (PKR)', key: 'acquisitionCost', style: { numFmt: PKR_FORMAT } },
+    { header: 'Allocated Cost (PKR)', key: 'allocatedCost', style: { numFmt: PKR_FORMAT } },
+    { header: 'Recovered Parts', key: 'recoveredCount' },
+    { header: 'Notes', key: 'notes' }
+  ];
+  donors.forEach((d) => donWs.addRow(d));
+  styleHeaderRow(donWs, 10);
+  autoFitColumns(donWs);
+
+  // 8. Recovered Parts
+  const recovered = listRecoveredParts(db);
+  const recWs = wb.addWorksheet('Recovered Parts');
+  recWs.columns = [
+    { header: 'ID', key: 'id' },
+    { header: 'Donor Code', key: 'donorCode' },
+    { header: 'Donor Device', key: 'donorDevice' },
+    { header: 'Part Name', key: 'partName' },
+    { header: 'Condition', key: 'conditionStatus' },
+    { header: 'Qty Recovered', key: 'quantityRecovered' },
+    { header: 'Qty Remaining', key: 'quantityRemaining' },
+    { header: 'Assigned Unit Cost (PKR)', key: 'assignedUnitCost', style: { numFmt: PKR_FORMAT } },
+    { header: 'Total Allocated (PKR)', key: 'totalAllocatedCost', style: { numFmt: PKR_FORMAT } },
+    { header: 'Date Recovered', key: 'dateRecovered' },
+    { header: 'Notes', key: 'notes' }
+  ];
+  recovered.forEach((r) => recWs.addRow(r));
+  styleHeaderRow(recWs, 11);
+  autoFitColumns(recWs);
+
+  // 9. Parts Consumption
   const consumption = listPartConsumption(db, 10000);
   const conWs = wb.addWorksheet('Parts Consumption');
   conWs.columns = [
     { header: 'ID', key: 'id' },
     { header: 'Repair Code', key: 'repairCode' },
     { header: 'Part Name', key: 'partName' },
+    { header: 'Source', key: 'sourceType' },
     { header: 'Qty Delta', key: 'quantityDelta' },
     { header: 'Unit Cost (PKR)', key: 'unitCost', style: { numFmt: PKR_FORMAT } },
     { header: 'Total Cost (PKR)', key: 'totalCost', style: { numFmt: PKR_FORMAT } },
@@ -200,10 +259,10 @@ export async function exportAllBusinessData(
     { header: 'Recorded At', key: 'createdAt' }
   ];
   consumption.forEach((c) => conWs.addRow(c));
-  styleHeaderRow(conWs, 8);
+  styleHeaderRow(conWs, 9);
   autoFitColumns(conWs);
 
-  // 8. Khata Balances
+  // 10. Khata Balances
   const khataWs = wb.addWorksheet('Khata Balances');
   khataWs.columns = [
     { header: 'Customer Name', key: 'name' },
@@ -219,7 +278,7 @@ export async function exportAllBusinessData(
   styleHeaderRow(khataWs, 5);
   autoFitColumns(khataWs);
 
-  // 9. Customer Payments
+  // 11. Customer Payments
   const payments = db
     .prepare(
       `SELECT cp.id, c.name AS customerName, r.repair_code AS repairCode,
@@ -246,7 +305,7 @@ export async function exportAllBusinessData(
   styleHeaderRow(payWs, 8);
   autoFitColumns(payWs);
 
-  // 10. Expenses
+  // 12. Expenses
   const expenses = listExpenses(db);
   const expWs = wb.addWorksheet('Expenses');
   expWs.columns = [
@@ -260,6 +319,23 @@ export async function exportAllBusinessData(
   expenses.forEach((e) => expWs.addRow(e));
   styleHeaderRow(expWs, 6);
   autoFitColumns(expWs);
+
+  // 13. Cashbook
+  const cashbook = getCashbookSummary(db);
+  const cbWs = wb.addWorksheet('Cashbook');
+  cbWs.columns = [
+    { header: 'Date', key: 'entryDate' },
+    { header: 'Direction', key: 'direction' },
+    { header: 'Category', key: 'category' },
+    { header: 'Description', key: 'description' },
+    { header: 'Amount (PKR)', key: 'amount', style: { numFmt: PKR_FORMAT } },
+    { header: 'Notes', key: 'notes' }
+  ];
+  cashbook.entries.forEach((e) =>
+    cbWs.addRow({ ...e, direction: e.direction === 'in' ? 'Cash In' : 'Cash Out' })
+  );
+  styleHeaderRow(cbWs, 6);
+  autoFitColumns(cbWs);
 
   await wb.xlsx.writeFile(outputPath);
   return outputPath;

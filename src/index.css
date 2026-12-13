@@ -1,3 +1,9 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
 @import './styles/themes.css';
 
 @tailwind base;
@@ -13,11 +19,109 @@
     padding: 0;
     background-color: var(--bg-app);
     color: var(--text-primary);
-    font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  code,
+  .font-mono {
+    font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Precision Workshop Motion Language (150ms - 240ms) */
+@keyframes klFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes klModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes klToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes klShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.kl-page-enter {
+  animation: klFadeSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kl-modal-enter {
+  animation: klModalIn 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kl-toast-enter {
+  animation: klToastIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kl-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 25%,
+    var(--border-color) 50%,
+    var(--bg-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: klShimmer 1.4s infinite linear;
+}
+
+.kl-interactive {
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.kl-interactive:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Respect reduced motion (system OR user setting) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

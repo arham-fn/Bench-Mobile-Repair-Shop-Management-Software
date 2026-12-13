@@ -4,7 +4,8 @@ export const idSchema = z.number().int().positive();
 
 export const customerInputSchema = z.object({
   name: z.string().trim().min(1, 'Customer name is required.').max(120),
-  phone: z.string().trim().max(40).nullable().optional()
+  phone: z.string().trim().max(40).nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional()
 });
 
 export const sparePartInputSchema = z.object({
@@ -21,7 +22,28 @@ export const partPurchaseInputSchema = z.object({
   quantity: z.number().int().positive('Quantity must be greater than zero.'),
   unitCost: z.number().min(0, 'Unit cost cannot be negative.'),
   supplier: z.string().trim().max(120).nullable().optional(),
+  purchaseReference: z.string().trim().max(80).nullable().optional(),
   purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid purchase date.'),
+  notes: z.string().trim().max(300).nullable().optional()
+});
+
+export const createDonorPhoneSchema = z.object({
+  mobileBrand: z.string().trim().min(1, 'Mobile brand is required.').max(80),
+  mobileModel: z.string().trim().min(1, 'Mobile model is required.').max(80),
+  imeiOrSerial: z.string().trim().max(80).nullable().optional(),
+  acquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid acquisition date.'),
+  acquisitionSource: z.string().trim().max(120).nullable().optional(),
+  acquisitionCost: z.number().min(0),
+  notes: z.string().trim().max(300).nullable().optional()
+});
+
+export const recoverPartSchema = z.object({
+  donorPhoneId: idSchema,
+  partId: idSchema,
+  quantityRecovered: z.number().int().positive('Quantity must be greater than zero.'),
+  conditionStatus: z.enum(['Tested', 'Untested', 'Faulty']),
+  assignedUnitCost: z.number().min(0),
+  dateRecovered: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid recovery date.'),
   notes: z.string().trim().max(300).nullable().optional()
 });
 
@@ -42,6 +64,8 @@ export const repairStatusSchema = z.enum([
 
 export const repairPartInputSchema = z.object({
   partId: idSchema,
+  sourceType: z.enum(['purchased', 'recovered']).optional(),
+  sourceBatchId: idSchema.nullable().optional(),
   quantityRequired: z.number().int().min(0),
   quantityUsed: z.number().int().min(0)
 });
@@ -53,8 +77,11 @@ export const createRepairInputSchema = z.object({
   reportedIssue: z.string().trim().min(1, 'Reported issue is required.').max(500),
   diagnosisNotes: z.string().trim().max(1000).nullable().optional(),
   status: repairStatusSchema,
+  estimatedCharges: z.number().min(0).optional(),
   repairCharges: z.number().min(0),
   initialPayment: z.number().min(0).optional(),
+  estimatedCompletionDate: z.string().max(20).nullable().optional(),
+  warrantyDays: z.number().int().min(0).optional(),
   parts: z.array(repairPartInputSchema).optional()
 });
 
@@ -67,7 +94,10 @@ export const updateRepairInputSchema = z.object({
     reportedIssue: z.string().trim().min(1).max(500),
     diagnosisNotes: z.string().trim().max(1000).nullable().optional(),
     status: repairStatusSchema,
+    estimatedCharges: z.number().min(0).optional(),
     repairCharges: z.number().min(0),
+    estimatedCompletionDate: z.string().max(20).nullable().optional(),
+    warrantyDays: z.number().int().min(0).optional(),
     parts: z.array(repairPartInputSchema).optional()
   })
 });
@@ -104,6 +134,15 @@ export const expenseInputSchema = z.object({
   notes: z.string().trim().max(300).nullable().optional()
 });
 
+export const manualCashbookSchema = z.object({
+  entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date.'),
+  direction: z.enum(['in', 'out']),
+  description: z.string().trim().min(1, 'Description is required.').max(200),
+  category: z.string().trim().min(1).max(80),
+  amount: z.number().positive('Amount must be greater than zero.'),
+  notes: z.string().trim().max(300).nullable().optional()
+});
+
 export const settingsPatchSchema = z.object({
   shopName: z.string().trim().min(1).max(120).optional(),
   shopPhone: z.string().trim().max(40).optional(),
@@ -111,5 +150,6 @@ export const settingsPatchSchema = z.object({
   currencyDisplay: z.string().trim().min(1).max(16).optional(),
   theme: z.enum(['blue', 'red', 'green', 'monochrome']).optional(),
   appearance: z.enum(['light', 'dark']).optional(),
+  reducedMotion: z.boolean().optional(),
   backupDir: z.string().trim().min(1).max(300).optional()
 });

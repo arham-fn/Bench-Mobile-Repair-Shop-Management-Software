@@ -1,24 +1,29 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Banknote, ArrowLeft, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Banknote, ArrowLeft, Search, User } from 'lucide-react';
 import type { CustomerSummary, KhataCustomerDetail } from '../shared/types';
 import { Button, Card, EmptyState, Input, Modal, Select, StatusPill } from '../components/ui';
 import { formatPKR, formatDate, todayIso } from '../utils/format';
+
+type KhataFilter = 'all_outstanding' | 'recently_paid' | 'partially_paid' | 'fully_settled';
 
 export function KhataPage({
   currencyPrefix,
   initialCustomerId,
   onClearInitialCustomer,
+  onOpenCustomerProfile,
   onNotifySuccess,
   onNotifyError
 }: {
   currencyPrefix: string;
   initialCustomerId: number | null;
   onClearInitialCustomer: () => void;
+  onOpenCustomerProfile: (customerId: number) => void;
   onNotifySuccess: (msg: string) => void;
   onNotifyError: (msg: string) => void;
 }) {
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<KhataFilter>('all_outstanding');
   const [selectedDetail, setSelectedDetail] = useState<KhataCustomerDetail | null>(null);
 
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -56,6 +61,16 @@ export function KhataPage({
       onClearInitialCustomer();
     }
   }, [initialCustomerId, loadDetail, onClearInitialCustomer]);
+
+  const filteredCustomers = useMemo(() => {
+    return customers.filter((c) => {
+      if (filter === 'all_outstanding') return c.outstandingBalance > 0;
+      if (filter === 'partially_paid') return c.outstandingBalance > 0 && c.totalPaid > 0;
+      if (filter === 'fully_settled') return c.repairCount > 0 && c.outstandingBalance === 0;
+      if (filter === 'recently_paid') return c.totalPaid > 0;
+      return true;
+    });
+  }, [customers, filter]);
 
   const openPayModal = (defaultRepairId: number | null = null) => {
     if (!selectedDetail) return;
@@ -103,7 +118,17 @@ export function KhataPage({
               All Accounts
             </Button>
             <div>
-              <div className="text-base font-semibold">{customer.name}</div>
+              <div className="flex items-center gap-2 text-base font-semibold">
+                <span>{customer.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenCustomerProfile(customer.id)}
+                  className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                  style={{ color: 'var(--accent-text)' }}
+                >
+                  <User className="h-3 w-3" /> Profile
+                </button>
+              </div>
               <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 {customer.phone || 'No phone'} • {customer.repairCount} repairs
               </div>
@@ -130,7 +155,6 @@ export function KhataPage({
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Customer Repairs */}
           <Card className="overflow-hidden">
             <div
               style={{ borderColor: 'var(--border-color)' }}
@@ -152,7 +176,7 @@ export function KhataPage({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">{r.repairCode}</span>
+                        <span className="font-mono text-xs font-semibold">{r.repairCode}</span>
                         <StatusPill status={r.status} isCancelled={r.isCancelled} />
                       </div>
                       <div className="mt-0.5 truncate text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -187,7 +211,6 @@ export function KhataPage({
             )}
           </Card>
 
-          {/* Immutable Payment Ledger */}
           <Card className="overflow-hidden">
             <div
               style={{ borderColor: 'var(--border-color)' }}
@@ -203,7 +226,11 @@ export function KhataPage({
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr
-                    style={{ backgroundColor: 'var(--bg-surface-muted)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+                    style={{
+                      backgroundColor: 'var(--bg-surface-muted)',
+                      borderColor: 'var(--border-color)',
+                      color: 'var(--text-secondary)'
+                    }}
                     className="border-b text-xs font-semibold"
                   >
                     <th className="px-4 py-2">Date</th>
@@ -223,7 +250,7 @@ export function KhataPage({
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-xs">{p.repairCode || 'Lump-sum FIFO'}</td>
+                      <td className="px-4 py-2 font-mono text-xs">{p.repairCode || 'Lump-sum FIFO'}</td>
                       <td className="px-4 py-2 text-xs">
                         {p.paymentType === 'refund_reversal' ? 'Refund Reversal' : 'Payment'}
                       </td>
@@ -330,59 +357,90 @@ export function KhataPage({
         </div>
       </div>
 
+      {/* Khata Filters */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            ['all_outstanding', 'All Outstanding'],
+            ['partially_paid', 'Partially Paid'],
+            ['recently_paid', 'Recently Paid'],
+            ['fully_settled', 'Fully Settled']
+          ] as const
+        ).map(([id, label]) => {
+          const active = filter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              style={{
+                backgroundColor: active ? 'var(--accent)' : 'var(--bg-surface)',
+                color: active ? 'var(--accent-contrast)' : 'var(--text-secondary)',
+                borderColor: active ? 'var(--accent)' : 'var(--border-color)'
+              }}
+              className="kl-interactive h-7 rounded-md border px-2.5 text-xs font-medium"
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
       <Card className="overflow-hidden">
-        {customers.length === 0 ? (
+        {filteredCustomers.length === 0 ? (
           <EmptyState
-            title="No customer accounts"
-            description="Customer balances and payment ledgers will appear here."
+            title="No matching Khata accounts"
+            description="No customer accounts match the current filter."
           />
         ) : (
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead>
-              <tr
-                style={{
-                  backgroundColor: 'var(--bg-surface-muted)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-secondary)'
-                }}
-                className="border-b text-xs font-semibold"
-              >
-                <th className="px-4 py-2.5">Customer</th>
-                <th className="px-4 py-2.5">Phone</th>
-                <th className="px-4 py-2.5 text-right">Total Billed</th>
-                <th className="px-4 py-2.5 text-right">Total Paid</th>
-                <th className="px-4 py-2.5 text-right">Outstanding</th>
-                <th className="px-4 py-2.5 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y" style={{ borderColor: 'var(--border-color)' }}>
-              {customers.map((c) => (
-                <tr key={c.id} style={{ borderColor: 'var(--border-color)' }}>
-                  <td className="px-4 py-2.5 font-medium">{c.name}</td>
-                  <td className="px-4 py-2.5" style={{ color: 'var(--text-muted)' }}>
-                    {c.phone || '—'}
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {formatPKR(c.totalBilled, currencyPrefix)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {formatPKR(c.totalPaid, currencyPrefix)}
-                  </td>
-                  <td
-                    className="px-4 py-2.5 text-right font-semibold tabular-nums"
-                    style={{ color: c.outstandingBalance > 0 ? 'var(--danger)' : 'var(--success)' }}
-                  >
-                    {formatPKR(c.outstandingBalance, currencyPrefix)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <Button size="sm" variant="secondary" onClick={() => loadDetail(c.id)}>
-                      Open Ledger
-                    </Button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead>
+                <tr
+                  style={{
+                    backgroundColor: 'var(--bg-surface-muted)',
+                    borderColor: 'var(--border-color)',
+                    color: 'var(--text-secondary)'
+                  }}
+                  className="border-b text-xs font-semibold"
+                >
+                  <th className="px-4 py-2.5">Customer</th>
+                  <th className="px-4 py-2.5">Phone</th>
+                  <th className="px-4 py-2.5 text-right">Total Billed</th>
+                  <th className="px-4 py-2.5 text-right">Total Paid</th>
+                  <th className="px-4 py-2.5 text-right">Outstanding</th>
+                  <th className="px-4 py-2.5 text-right">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--border-color)' }}>
+                {filteredCustomers.map((c) => (
+                  <tr key={c.id} style={{ borderColor: 'var(--border-color)' }}>
+                    <td className="px-4 py-2.5 font-medium">{c.name}</td>
+                    <td className="px-4 py-2.5" style={{ color: 'var(--text-muted)' }}>
+                      {c.phone || '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {formatPKR(c.totalBilled, currencyPrefix)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {formatPKR(c.totalPaid, currencyPrefix)}
+                    </td>
+                    <td
+                      className="px-4 py-2.5 text-right font-semibold tabular-nums"
+                      style={{ color: c.outstandingBalance > 0 ? 'var(--danger)' : 'var(--success)' }}
+                    >
+                      {formatPKR(c.outstandingBalance, currencyPrefix)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button size="sm" variant="secondary" onClick={() => loadDetail(c.id)}>
+                        Open Ledger
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>
