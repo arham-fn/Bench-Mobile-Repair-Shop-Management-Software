@@ -1,13 +1,21 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
 import path from 'node:path';
+import { closeDatabase, openDatabase } from './db/connection';
+import { registerIpcHandlers } from './ipc/registerHandlers';
+import { runDailyBackupIfNeeded } from './services/backupService';
+import { getSettings } from './services/settingsService';
 
-function createWindow() {
-  const win = new BrowserWindow({
+let mainWindow: BrowserWindow | null = null;
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
     width: 1366,
     height: 768,
     minWidth: 1180,
     minHeight: 700,
+    backgroundColor: '#f8fafc',
     title: 'Kaarvan Labs Mobile Repairing POS System',
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -17,19 +25,43 @@ function createWindow() {
   });
 
   if (process.env.VITE_DEV_SERVER_URL) {
-    void win.loadURL(process.env.VITE_DEV_SERVER_URL);
+    void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
-    void win.loadFile(path.join(__dirname, '../dist/index.html'));
+    void mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
 }
 
-app.whenReady().then(() => {
-  createWindow();
+app.whenReady().then(async () => {
+  try {
+    const db = openDatabase();
+    registerIpcHandlers();
+    createWindow();
+
+    // Run daily auto-backup non-blockingly, surfacing errors visibly if backup fails
+    const settings = getSettings(db);
+    runDailyBackupIfNeeded(db, settings.backupDir).catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      dialog.showErrorBox(
+        'Automatic Backup Failed',
+        `Could not create daily backup in "${settings.backupDir}":\n\n${msg}`
+      );
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    dialog.showErrorBox('Database Startup Error', msg);
+    app.quit();
+  }
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
 app.on('window-all-closed', () => {
+  closeDatabase();
   if (process.platform !== 'darwin') app.quit();
 });
