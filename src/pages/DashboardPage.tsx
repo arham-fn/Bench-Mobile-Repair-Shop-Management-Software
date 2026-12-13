@@ -40,6 +40,7 @@ export function DashboardPage({
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [trendMode, setTrendMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -267,15 +268,59 @@ export function DashboardPage({
             </div>
           </div>
 
-          <div className="flex h-44 items-end gap-3 pt-4">
-            {trendPoints.map((pt) => {
-              const revH = Math.max(4, Math.round((pt.revenueEarned / maxTrendVal) * 128));
-              const colH = Math.max(4, Math.round((pt.paymentsCollected / maxTrendVal) * 128));
+          <div className="relative flex h-44 items-end gap-2 pt-4">
+            {trendPoints.map((pt, idx) => {
+              const revH = Math.max(4, Math.round((pt.revenueEarned / maxTrendVal) * 124));
+              const colH = Math.max(4, Math.round((pt.paymentsCollected / maxTrendVal) * 124));
+              const isHovered = hoveredTrendIdx === idx;
               return (
-                <div key={pt.date + pt.label} className="flex flex-1 flex-col items-center gap-1.5">
-                  <div className="flex w-full items-end justify-center gap-1" style={{ height: '132px' }}>
+                <div
+                  key={pt.date + pt.label}
+                  onMouseEnter={() => setHoveredTrendIdx(idx)}
+                  onMouseLeave={() => setHoveredTrendIdx(null)}
+                  style={{
+                    backgroundColor: isHovered ? 'var(--bg-surface-muted)' : 'transparent'
+                  }}
+                  className="relative flex flex-1 flex-col items-center gap-1.5 rounded-md py-1 transition-colors"
+                >
+                  {isHovered && (
                     <div
-                      title={`Earned: ${formatPKR(pt.revenueEarned, currencyPrefix)}`}
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-strong)',
+                        boxShadow: 'var(--shadow-md)'
+                      }}
+                      className="kl-modal-enter pointer-events-none absolute -top-2 z-20 w-44 -translate-y-full rounded-md border p-2.5 text-[11px]"
+                    >
+                      <div className="mb-1 font-mono font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {pt.label}
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span style={{ color: 'var(--text-muted)' }}>Earned</span>
+                        <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-text)' }}>
+                          {formatPKR(pt.revenueEarned, currencyPrefix)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span style={{ color: 'var(--text-muted)' }}>Collected</span>
+                        <span className="font-semibold tabular-nums" style={{ color: 'var(--success)' }}>
+                          {formatPKR(pt.paymentsCollected, currencyPrefix)}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex justify-between gap-2 border-t pt-1" style={{ borderColor: 'var(--border-color)' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>Net Profit</span>
+                        <span
+                          className="font-semibold tabular-nums"
+                          style={{ color: pt.netProfit >= 0 ? 'var(--success)' : 'var(--danger)' }}
+                        >
+                          {formatPKR(pt.netProfit, currencyPrefix)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex w-full items-end justify-center gap-1" style={{ height: '128px' }}>
+                    <div
                       style={{
                         height: `${revH}px`,
                         backgroundColor: 'var(--accent)',
@@ -284,7 +329,6 @@ export function DashboardPage({
                       className="w-3.5 rounded-t-sm opacity-85"
                     />
                     <div
-                      title={`Collected: ${formatPKR(pt.paymentsCollected, currencyPrefix)}`}
                       style={{
                         height: `${colH}px`,
                         backgroundColor: 'var(--success)',
