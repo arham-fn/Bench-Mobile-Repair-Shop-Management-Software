@@ -100,10 +100,9 @@ export function CashbookPage({
             tone={summary.netCashFlow >= 0 ? 'accent' : 'danger'}
           />
           <StatCard
-            label="Money Still Owed (Khata)"
+            label="Receivable (Khata)"
             value={formatPKR(summary.outstandingReceivable, currencyPrefix)}
             tone="warning"
-            subtext="Not yet collected as cash"
           />
         </div>
       )}

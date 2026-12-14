@@ -46,7 +46,6 @@ export function AppShell({
   activePage,
   onNavigate,
   onOpenSearch,
-  shopName,
   pageTitle,
   headerActions,
   children
@@ -54,7 +53,6 @@ export function AppShell({
   activePage: NavPage;
   onNavigate: (page: NavPage) => void;
   onOpenSearch: () => void;
-  shopName: string;
   pageTitle: string;
   headerActions?: React.ReactNode;
   children: React.ReactNode;
@@ -74,11 +72,6 @@ export function AppShell({
           className="px-4 py-4"
         >
           <BenchLogo variant="dark" compact />
-          {shopName && shopName !== 'BENCH' && (
-            <div className="mt-2 truncate rounded bg-white/5 px-2 py-1 text-[11px] font-medium text-white/75">
-              {shopName}
-            </div>
-          )}
         </div>
 
         <nav className="space-y-0.5 p-2.5">

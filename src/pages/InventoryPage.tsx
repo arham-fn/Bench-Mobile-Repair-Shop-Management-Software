@@ -312,25 +312,22 @@ export function InventoryPage({
         <StatCard
           label="Purchased Stock"
           value={`${totalPurchasedUnits} units`}
-          subtext="From suppliers & markets"
           tone="accent"
         />
         <StatCard
           label="Recovered Stock"
           value={`${totalRecoveredUnits} units`}
-          subtext={`From ${donors.length} donor phones`}
+          subtext={`${donors.length} donor phones`}
           tone="warning"
         />
         <StatCard
-          label="Total Stock Valuation"
+          label="Stock Valuation"
           value={formatPKR(totalStockValue, currencyPrefix)}
-          subtext="Source-weighted cost"
         />
         <StatCard
           label="Low-Stock Alerts"
           value={String(lowStockCount)}
           tone={lowStockCount > 0 ? 'danger' : 'success'}
-          subtext="At or below min threshold"
         />
       </div>
 

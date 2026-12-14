@@ -320,19 +320,9 @@ export function SettingsPage({
 
       {/* About */}
       <Card className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <BenchLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} />
           <PerduraLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} size="sm" />
-        </div>
-        <div className="mt-4 space-y-1.5 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          <p>
-            <strong>BENCH</strong> is offline-first repair shop management software built for
-            independent mobile phone repair shops and technicians.
-          </p>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Developed by <strong>PERDURA LABS</strong> — Software engineering, AI integrations,
-            automation, and full-stack product development.
-          </p>
         </div>
       </Card>
 

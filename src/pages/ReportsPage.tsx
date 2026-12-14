@@ -119,14 +119,9 @@ export function ReportsPage({
           {/* Selected Date Range Financial Breakdown */}
           <Card className="p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold">
-                  Profit & Cash Summary ({report.startDate} to {report.endDate})
-                </h2>
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Earned revenue and parts COGS are matched on Delivered repairs; collections reflect actual cash received.
-                </p>
-              </div>
+              <h2 className="text-sm font-semibold">
+                Profit & Cash Summary ({report.startDate} to {report.endDate})
+              </h2>
               <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                 Delivered: <strong>{report.deliveredRepairsCount}</strong> • Pending:{' '}
                 <strong>{report.pendingRepairsCount}</strong> • Avg Charge:{' '}

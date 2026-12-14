@@ -91,42 +91,31 @@ export function DashboardPage({
   return (
     <div className="space-y-5">
       {/* Compact Command Area */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)'
-        }}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5"
-      >
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-          Quick Commands
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={onNewRepair}>
-            <Plus className="h-3.5 w-3.5" />
-            New Repair
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => onNavigate('customers')}>
-            <Users className="h-3.5 w-3.5" />
-            Add Customer
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => onNavigate('inventory')}>
-            <ShoppingBag className="h-3.5 w-3.5" />
-            Record Purchase
-          </Button>
-          <Button size="sm" variant="secondary" onClick={onOpenInventoryDonors}>
-            <Smartphone className="h-3.5 w-3.5" />
-            Recover Parts
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => onNavigate('khata')}>
-            <Banknote className="h-3.5 w-3.5" />
-            Record Payment
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => onNavigate('expenses')}>
-            <Receipt className="h-3.5 w-3.5" />
-            Add Expense
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={onNewRepair}>
+          <Plus className="h-3.5 w-3.5" />
+          New Repair
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onNavigate('customers')}>
+          <Users className="h-3.5 w-3.5" />
+          Add Customer
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onNavigate('inventory')}>
+          <ShoppingBag className="h-3.5 w-3.5" />
+          Record Purchase
+        </Button>
+        <Button size="sm" variant="secondary" onClick={onOpenInventoryDonors}>
+          <Smartphone className="h-3.5 w-3.5" />
+          Recover Parts
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onNavigate('khata')}>
+          <Banknote className="h-3.5 w-3.5" />
+          Record Payment
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onNavigate('expenses')}>
+          <Receipt className="h-3.5 w-3.5" />
+          Add Expense
+        </Button>
       </div>
 
       {/* Primary Hierarchy: 3 Featured Financial Metrics + 3 Secondary Operational Metrics */}
@@ -135,20 +124,19 @@ export function DashboardPage({
           featured
           label="Collected Today"
           value={formatPKR(data.collectedToday, currencyPrefix)}
-          subtext={`Earned today (Delivered): ${formatPKR(data.revenueToday, currencyPrefix)}`}
+          subtext={`Earned: ${formatPKR(data.revenueToday, currencyPrefix)}`}
           tone="accent"
         />
         <StatCard
           featured
           label="Collected This Month"
           value={formatPKR(data.collectedThisMonth, currencyPrefix)}
-          subtext={`Earned this month: ${formatPKR(data.revenueThisMonth, currencyPrefix)}`}
+          subtext={`Earned: ${formatPKR(data.revenueThisMonth, currencyPrefix)}`}
         />
         <StatCard
           featured
           label="Est. Net Profit (Month)"
           value={formatPKR(data.estimatedNetProfitThisMonth, currencyPrefix)}
-          subtext="Delivered Revenue − Parts COGS − Expenses"
           tone={data.estimatedNetProfitThisMonth >= 0 ? 'success' : 'danger'}
         />
       </div>
@@ -207,11 +195,8 @@ export function DashboardPage({
       <Card className="kl-stagger-3 p-4">
         <div className="mb-3 flex items-center justify-between">
           <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-            Workshop Repair Pipeline
+            Repair Pipeline
           </div>
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            Click any stage to filter repairs
-          </span>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {REPAIR_STATUSES.map((status) => (
@@ -241,12 +226,7 @@ export function DashboardPage({
         {/* Financial Trend Chart (7 cols) */}
         <Card className="p-4 lg:col-span-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-sm font-semibold">Revenue Earned vs. Cash Collected</div>
-              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Distinguishes delivered repair billing from actual payments received
-              </div>
-            </div>
+            <div className="text-sm font-semibold">Revenue vs. Cash Collected</div>
             <div
               style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface-muted)' }}
               className="flex rounded-md border p-0.5 text-xs"

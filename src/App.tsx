@@ -84,7 +84,6 @@ export default function App() {
         activePage={page}
         onNavigate={setPage}
         onOpenSearch={() => setSearchOpen(true)}
-        shopName={settings?.shopName || 'BENCH'}
         pageTitle={PAGE_TITLES[page]}
       >
         {page === 'dashboard' && (
