@@ -690,6 +690,43 @@ export function cancelRepair(
   return tx();
 }
 
+export function deleteRepair(db: Database.Database, id: number): void {
+  const tx = db.transaction(() => {
+    const existing = getRepairById(db, id);
+    if (!existing) throw new Error('Repair not found.');
+    if (existing.paidAmount > 0 && !existing.isCancelled) {
+      throw new Error(
+        'Cannot delete a repair with active payments. Cancel & refund it first.'
+      );
+    }
+
+    // Return any consumed parts back to stock batches if not already cancelled/returned
+    if (!existing.isCancelled && existing.parts && existing.parts.length > 0) {
+      for (const p of existing.parts) {
+        if (p.quantityUsed > 0) {
+          returnToSourceBatch(
+            db,
+            p.partId,
+            p.sourceType,
+            p.sourceBatchId,
+            p.quantityUsed,
+            p.unitCostAtUse
+          );
+        }
+      }
+    }
+
+    db.prepare(`DELETE FROM invoice_records WHERE repair_id = ?`).run(id);
+    db.prepare(`DELETE FROM part_consumption WHERE repair_id = ?`).run(id);
+    db.prepare(`DELETE FROM customer_payments WHERE repair_id = ?`).run(id);
+    db.prepare(`DELETE FROM repair_parts WHERE repair_id = ?`).run(id);
+    db.prepare(`DELETE FROM repair_status_history WHERE repair_id = ?`).run(id);
+    db.prepare(`DELETE FROM repairs WHERE id = ?`).run(id);
+  });
+
+  tx();
+}
+
 export function getRepairById(db: Database.Database, id: number): Repair | null {
   const row = db
     .prepare(

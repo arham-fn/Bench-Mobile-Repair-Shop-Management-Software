@@ -6,6 +6,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Smartphone,
+  Trash2,
   Wrench
 } from 'lucide-react';
 import type {
@@ -20,6 +21,7 @@ import {
   Button,
   Card,
   ConditionBadge,
+  ConfirmDialog,
   EmptyState,
   Input,
   Modal,
@@ -95,6 +97,10 @@ export function InventoryPage({
   const [adjustPart, setAdjustPart] = useState<SparePart | null>(null);
   const [adjDelta, setAdjDelta] = useState('0');
   const [adjReason, setAdjReason] = useState('');
+
+  // Delete confirmations
+  const [confirmDeletePart, setConfirmDeletePart] = useState<SparePart | null>(null);
+  const [confirmDeleteDonor, setConfirmDeleteDonor] = useState<DonorPhone | null>(null);
 
   useEffect(() => {
     if (initialTab) {
@@ -305,6 +311,30 @@ export function InventoryPage({
     }
   };
 
+  const handleDeletePart = async () => {
+    if (!confirmDeletePart) return;
+    try {
+      await window.posApi.deleteSparePart(confirmDeletePart.id);
+      onNotifySuccess(`Spare part "${confirmDeletePart.name}" deleted.`);
+      setConfirmDeletePart(null);
+      await load();
+    } catch (err) {
+      onNotifyError(err instanceof Error ? err.message : 'Failed to delete spare part.');
+    }
+  };
+
+  const handleDeleteDonor = async () => {
+    if (!confirmDeleteDonor) return;
+    try {
+      await window.posApi.deleteDonorPhone(confirmDeleteDonor.id);
+      onNotifySuccess(`Donor phone ${confirmDeleteDonor.donorCode} deleted.`);
+      setConfirmDeleteDonor(null);
+      await load();
+    } catch (err) {
+      onNotifyError(err instanceof Error ? err.message : 'Failed to delete donor phone.');
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Overview Cards */}
@@ -509,6 +539,14 @@ export function InventoryPage({
                               <Button size="sm" variant="ghost" onClick={() => openEditPart(p)}>
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setConfirmDeletePart(p)}
+                                title="Delete Spare Part"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
+                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -676,16 +714,26 @@ export function InventoryPage({
                             )}
                           </td>
                           <td className="px-4 py-2.5 text-right tabular-nums">{d.recoveredCount}</td>
-                          <td className="px-4 py-2.5 text-right">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => openRecoverModal(d)}
-                              disabled={parts.length === 0}
-                            >
-                              <Wrench className="h-3.5 w-3.5" />
-                              Recover Parts
-                            </Button>
+                          <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openRecoverModal(d)}
+                                disabled={parts.length === 0}
+                              >
+                                <Wrench className="h-3.5 w-3.5" />
+                                Recover Parts
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setConfirmDeleteDonor(d)}
+                                title="Delete Donor Phone"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1080,6 +1128,26 @@ export function InventoryPage({
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={confirmDeletePart !== null}
+        title="Delete Spare Part"
+        message={`Are you sure you want to delete "${confirmDeletePart?.name}"? Parts used in repairs or donor recoveries cannot be deleted.`}
+        confirmLabel="Delete Part"
+        danger
+        onConfirm={handleDeletePart}
+        onCancel={() => setConfirmDeletePart(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteDonor !== null}
+        title={`Delete Donor Phone ${confirmDeleteDonor?.donorCode || ''}`}
+        message="Are you sure you want to delete this donor phone? Any unused recovered components from it will be removed from stock."
+        confirmLabel="Delete Donor Phone"
+        danger
+        onConfirm={handleDeleteDonor}
+        onCancel={() => setConfirmDeleteDonor(null)}
+      />
     </div>
   );
 }

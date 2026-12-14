@@ -52,6 +52,7 @@ const posApi = {
     id: number,
     data: { name: string; phone?: string | null; notes?: string | null }
   ) => invoke<Customer>('customers:update', { id, data }),
+  deleteCustomer: (id: number) => invoke<boolean>('customers:delete', id),
 
   listRepairs: (filters?: {
     search?: string;
@@ -108,6 +109,7 @@ const posApi = {
     id: number,
     data: { reason: string; refundAmount: number; returnPartsToStock: boolean }
   ) => invoke<Repair>('repairs:cancel', { id, ...data }),
+  deleteRepair: (id: number) => invoke<boolean>('repairs:delete', id),
 
   listInvoices: (repairId?: number) => invoke<InvoiceRecord[]>('invoices:list', repairId),
   generateInvoicePdf: (repairId: number) =>
@@ -135,6 +137,7 @@ const posApi = {
       minStockThreshold?: number;
     }
   ) => invoke<SparePart>('inventory:updatePart', { id, data }),
+  deleteSparePart: (id: number) => invoke<boolean>('inventory:deletePart', id),
   recordPartPurchase: (data: {
     partId: number;
     quantity: number;
@@ -154,6 +157,7 @@ const posApi = {
     acquisitionCost: number;
     notes?: string | null;
   }) => invoke<DonorPhone>('inventory:createDonor', data),
+  deleteDonorPhone: (id: number) => invoke<boolean>('inventory:deleteDonor', id),
   listRecoveredParts: (donorPhoneId?: number) =>
     invoke<RecoveredPart[]>('inventory:listRecovered', donorPhoneId),
   recoverPartFromDonor: (data: {

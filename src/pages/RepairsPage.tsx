@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, FileText, Pencil, Plus, Search } from 'lucide-react';
+import { Eye, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { REPAIR_STATUSES, type Repair, type RepairStatus } from '../shared/types';
-import { Button, Card, EmptyState, SortableHeader, StatusPill } from '../components/ui';
+import { Button, Card, ConfirmDialog, EmptyState, SortableHeader, StatusPill } from '../components/ui';
 import { RepairFormModal } from '../components/repairs/RepairFormModal';
 import { RepairDetailModal } from '../components/repairs/RepairDetailModal';
 import { formatPKR, formatDate } from '../utils/format';
@@ -40,6 +40,7 @@ export function RepairsPage({
   const [formOpen, setFormOpen] = useState(false);
   const [editingRepair, setEditingRepair] = useState<Repair | null>(null);
   const [detailRepairId, setDetailRepairId] = useState<number | null>(null);
+  const [confirmDeleteRepair, setConfirmDeleteRepair] = useState<Repair | null>(null);
 
   useEffect(() => {
     if (initialStatusFilter) {
@@ -129,6 +130,18 @@ export function RepairsPage({
       }
     } catch (err) {
       onNotifyError(err instanceof Error ? err.message : 'Failed to generate invoice.');
+    }
+  };
+
+  const handleDeleteRepair = async () => {
+    if (!confirmDeleteRepair) return;
+    try {
+      await window.posApi.deleteRepair(confirmDeleteRepair.id);
+      onNotifySuccess(`Repair ${confirmDeleteRepair.repairCode} deleted.`);
+      setConfirmDeleteRepair(null);
+      await load();
+    } catch (err) {
+      onNotifyError(err instanceof Error ? err.message : 'Failed to delete repair.');
     }
   };
 
@@ -359,6 +372,14 @@ export function RepairsPage({
                         >
                           <FileText className="h-3.5 w-3.5" />
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setConfirmDeleteRepair(r)}
+                          title="Delete Repair"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -389,6 +410,16 @@ export function RepairsPage({
         onChanged={() => void load()}
         onNotifySuccess={onNotifySuccess}
         onNotifyError={onNotifyError}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteRepair !== null}
+        title={`Delete Repair ${confirmDeleteRepair?.repairCode || ''}`}
+        message="Are you sure you want to permanently delete this repair? Any consumed parts will be returned to stock."
+        confirmLabel="Delete Repair"
+        danger
+        onConfirm={handleDeleteRepair}
+        onCancel={() => setConfirmDeleteRepair(null)}
       />
     </div>
   );

@@ -14,6 +14,7 @@ import {
 } from '../services/cashbookService';
 import {
   createCustomer,
+  deleteCustomer,
   getCustomerDetail,
   listCustomers,
   updateCustomer
@@ -29,6 +30,8 @@ import {
   adjustSparePartStock,
   createDonorPhone,
   createSparePart,
+  deleteDonorPhone,
+  deleteSparePart,
   listDonorPhones,
   listPartBatches,
   listPartConsumption,
@@ -50,6 +53,7 @@ import {
 import {
   cancelRepair,
   createRepair,
+  deleteRepair,
   getRepairById,
   listRepairs,
   updateRepair,
@@ -130,6 +134,10 @@ export function registerIpcHandlers(): void {
     const parsed = z.object({ id: idSchema, data: customerInputSchema }).parse(raw);
     return updateCustomer(getDb(), parsed.id, parsed.data);
   });
+  handle('customers:delete', (_e, rawId) => {
+    deleteCustomer(getDb(), idSchema.parse(rawId));
+    return true;
+  });
 
   // Repairs
   handle('repairs:list', (_e, rawFilters) => {
@@ -164,6 +172,10 @@ export function registerIpcHandlers(): void {
       refundAmount: parsed.refundAmount,
       returnPartsToStock: parsed.returnPartsToStock
     });
+  });
+  handle('repairs:delete', (_e, rawId) => {
+    deleteRepair(getDb(), idSchema.parse(rawId));
+    return true;
   });
 
   // Invoices
@@ -206,6 +218,10 @@ export function registerIpcHandlers(): void {
     const parsed = z.object({ id: idSchema, data: sparePartInputSchema }).parse(raw);
     return updateSparePart(getDb(), parsed.id, parsed.data);
   });
+  handle('inventory:deletePart', (_e, rawId) => {
+    deleteSparePart(getDb(), idSchema.parse(rawId));
+    return true;
+  });
   handle('inventory:recordPurchase', (_e, raw) => {
     const input = partPurchaseInputSchema.parse(raw);
     return recordPartPurchase(getDb(), input);
@@ -214,6 +230,10 @@ export function registerIpcHandlers(): void {
   handle('inventory:createDonor', (_e, raw) => {
     const input = createDonorPhoneSchema.parse(raw);
     return createDonorPhone(getDb(), input);
+  });
+  handle('inventory:deleteDonor', (_e, rawId) => {
+    deleteDonorPhone(getDb(), idSchema.parse(rawId));
+    return true;
   });
   handle('inventory:listRecovered', (_e, rawDonorId) => {
     const donorId = idSchema.optional().parse(rawDonorId);

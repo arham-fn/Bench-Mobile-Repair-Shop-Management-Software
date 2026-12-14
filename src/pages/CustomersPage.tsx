@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Eye, Pencil, Plus, Search } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { CustomerDetail, CustomerSummary } from '../shared/types';
-import { Button, Card, EmptyState, Input, Modal, StatCard, StatusPill, Textarea } from '../components/ui';
+import { Button, Card, ConfirmDialog, EmptyState, Input, Modal, StatCard, StatusPill, Textarea } from '../components/ui';
 import { formatPKR, formatDate, formatDateTime } from '../utils/format';
 
 export function CustomersPage({
@@ -27,6 +27,7 @@ export function CustomersPage({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerSummary | null>(null);
+  const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState<CustomerSummary | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
@@ -102,6 +103,18 @@ export function CustomersPage({
       await load();
     } catch (err) {
       onNotifyError(err instanceof Error ? err.message : 'Failed to save customer.');
+    }
+  };
+
+  const handleDeleteCustomer = async () => {
+    if (!confirmDeleteCustomer) return;
+    try {
+      await window.posApi.deleteCustomer(confirmDeleteCustomer.id);
+      onNotifySuccess(`Customer "${confirmDeleteCustomer.name}" deleted.`);
+      setConfirmDeleteCustomer(null);
+      await load();
+    } catch (err) {
+      onNotifyError(err instanceof Error ? err.message : 'Failed to delete customer.');
     }
   };
 
@@ -374,6 +387,14 @@ export function CustomersPage({
                         >
                           Khata
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setConfirmDeleteCustomer(c)}
+                          title="Delete Customer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -418,6 +439,16 @@ export function CustomersPage({
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={confirmDeleteCustomer !== null}
+        title="Delete Customer"
+        message={`Are you sure you want to delete "${confirmDeleteCustomer?.name}"? Customers with existing repairs cannot be deleted.`}
+        confirmLabel="Delete Customer"
+        danger
+        onConfirm={handleDeleteCustomer}
+        onCancel={() => setConfirmDeleteCustomer(null)}
+      />
     </div>
   );
 }
