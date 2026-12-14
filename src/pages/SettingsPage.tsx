@@ -322,7 +322,12 @@ export function SettingsPage({
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <BenchLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} />
-          <PerduraLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} size="sm" />
+          <div className="text-right">
+            <PerduraLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} size="sm" />
+            <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              Developed by M Arham Rehan
+            </div>
+          </div>
         </div>
       </Card>
 

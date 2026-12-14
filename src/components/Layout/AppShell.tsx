@@ -105,6 +105,9 @@ export function AppShell({
         className="px-4 py-3.5"
       >
         <PerduraLogo variant="dark" size="sm" />
+        <div className="mt-1.5 text-[10px] text-white/45">
+          Developed by M Arham Rehan
+        </div>
       </div>
     </div>
   );

@@ -89,13 +89,21 @@ export function buildInvoiceHtml(
         ? 'Partially Paid'
         : 'Unpaid';
 
+  const statusColor = repair.isCancelled
+    ? { bg: '#FEF2F2', fg: '#DC2626', bd: '#FECACA' }
+    : repair.outstandingBalance <= 0
+      ? { bg: '#ECFDF5', fg: '#059669', bd: '#A7F3D0' }
+      : repair.paidAmount > 0
+        ? { bg: '#FFFBEB', fg: '#D97706', bd: '#FDE68A' }
+        : { bg: '#FEF2F2', fg: '#DC2626', bd: '#FECACA' };
+
   const partsRows = (repair.parts || [])
     .filter((p) => p.quantityUsed > 0)
     .map(
       (p) => `
         <tr>
           <td>${escapeHtml(p.partName || `Part #${p.partId}`)}</td>
-          <td style="text-align:right">${p.quantityUsed}</td>
+          <td style="text-align:right; font-variant-numeric: tabular-nums;">${p.quantityUsed}</td>
         </tr>`
     )
     .join('');
@@ -110,177 +118,268 @@ export function buildInvoiceHtml(
       font-family: "Segoe UI", Arial, sans-serif;
       color: #111827;
       margin: 0;
-      padding: 32px 36px;
+      padding: 0;
       font-size: 13px;
       line-height: 1.5;
+      background: #ffffff;
+    }
+    .top-stripe {
+      height: 6px;
+      background: #315CE8;
+      width: 100%;
+    }
+    .page {
+      padding: 28px 36px 56px 36px;
     }
     .header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      border-bottom: 2px solid #315CE8;
-      padding-bottom: 16px;
+      border-bottom: 1px solid #e2e7f0;
+      padding-bottom: 18px;
       margin-bottom: 20px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
     }
     .shop-name {
       font-size: 20px;
       font-weight: 700;
       color: #111827;
-      margin: 0 0 4px 0;
+      margin: 0;
+      letter-spacing: -0.01em;
     }
     .muted { color: #4b5563; font-size: 12px; margin: 2px 0; }
-    .invoice-meta { text-align: right; }
-    .invoice-title { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; color: #111827; margin: 0 0 6px 0; }
+    .invoice-meta {
+      text-align: right;
+      background: #f8fafc;
+      border: 1px solid #e2e7f0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      min-width: 215px;
+    }
+    .invoice-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #315CE8;
+      margin: 0 0 6px 0;
+    }
+    .meta-line {
+      font-size: 12px;
+      color: #374151;
+      margin: 2px 0;
+      font-variant-numeric: tabular-nums;
+    }
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 16px;
+      gap: 14px;
       margin-bottom: 20px;
     }
     .box {
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid #e2e7f0;
+      border-radius: 8px;
       padding: 12px 14px;
-      background: #f9fafb;
+      background: #f8fafc;
     }
     .box-label {
-      font-size: 11px;
+      font-size: 10px;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6b7280;
-      margin-bottom: 4px;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+    .status-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
       font-weight: 600;
+      background: ${statusColor.bg};
+      color: ${statusColor.fg};
+      border: 1px solid ${statusColor.bd};
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+      border: 1px solid #e2e7f0;
+      border-radius: 8px;
+      overflow: hidden;
     }
     th {
       text-align: left;
-      background: #f3f4f6;
-      border-bottom: 1px solid #d1d5db;
-      padding: 9px 10px;
-      font-size: 12px;
-      color: #374151;
+      background: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 9px 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #334155;
     }
     td {
-      border-bottom: 1px solid #e5e7eb;
-      padding: 9px 10px;
+      border-bottom: 1px solid #e2e7f0;
+      padding: 10px 12px;
       vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    .bottom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      margin-top: 8px;
+    }
+    .warranty-note {
+      font-size: 11px;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #e2e7f0;
+      border-radius: 6px;
+      padding: 8px 12px;
     }
     .totals {
       width: 280px;
       margin-left: auto;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
       padding: 12px 14px;
+      background: #f8fafc;
     }
     .total-row {
       display: flex;
       justify-content: space-between;
       padding: 4px 0;
+      font-variant-numeric: tabular-nums;
     }
     .total-row.grand {
-      border-top: 1px solid #d1d5db;
+      border-top: 1px solid #cbd5e1;
       margin-top: 6px;
       padding-top: 8px;
       font-weight: 700;
       font-size: 14px;
+      color: #111827;
     }
     .footer {
       position: fixed;
-      bottom: 18px;
+      bottom: 16px;
       left: 36px;
       right: 36px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-top: 1px solid #e5e7eb;
+      border-top: 1px solid #e2e7f0;
       padding-top: 8px;
-      font-size: 10px;
-      color: #9ca3af;
+      font-size: 9.5px;
+      color: #94a3b8;
     }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div>
-      <h1 class="shop-name">${escapeHtml(settings.shopName)}</h1>
-      ${settings.shopPhone ? `<div class="muted">Phone: ${escapeHtml(settings.shopPhone)}</div>` : ''}
-      ${settings.shopAddress ? `<div class="muted">${escapeHtml(settings.shopAddress)}</div>` : ''}
+  <div class="top-stripe"></div>
+  <div class="page">
+    <div class="header">
+      <div>
+        <div class="brand-row">
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#315CE8"/>
+            <path d="M 32 10.3 L 41.7 15.9 L 41.7 27.1 L 32 32.7 L 22.3 27.1 L 22.3 15.9 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M 20.8 30.0 L 30.5 35.6 L 30.5 46.8 L 20.8 52.4 L 11.1 46.8 L 11.1 35.6 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M 43.2 30.0 L 52.9 35.6 L 52.9 46.8 L 43.2 52.4 L 33.5 46.8 L 33.5 35.6 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+          </svg>
+          <h1 class="shop-name">${escapeHtml(settings.shopName)}</h1>
+        </div>
+        ${settings.shopPhone ? `<div class="muted">Phone: ${escapeHtml(settings.shopPhone)}</div>` : ''}
+        ${settings.shopAddress ? `<div class="muted">${escapeHtml(settings.shopAddress)}</div>` : ''}
+      </div>
+      <div class="invoice-meta">
+        <div class="invoice-title">REPAIR INVOICE</div>
+        <div class="meta-line"><strong>Invoice #:</strong> ${escapeHtml(record.invoiceNumber)}</div>
+        <div class="meta-line"><strong>Repair #:</strong> ${escapeHtml(repair.repairCode)}</div>
+        <div class="meta-line"><strong>Date:</strong> ${escapeHtml(record.generatedAt.slice(0, 10))}</div>
+      </div>
     </div>
-    <div class="invoice-meta">
-      <div class="invoice-title">REPAIR INVOICE</div>
-      <div class="muted"><strong>Invoice #:</strong> ${escapeHtml(record.invoiceNumber)}</div>
-      <div class="muted"><strong>Repair #:</strong> ${escapeHtml(repair.repairCode)}</div>
-      <div class="muted"><strong>Date:</strong> ${escapeHtml(record.generatedAt.slice(0, 10))}</div>
-    </div>
-  </div>
 
-  <div class="grid">
-    <div class="box">
-      <div class="box-label">Customer Details</div>
-      <div><strong>${escapeHtml(repair.customerName)}</strong></div>
-      <div class="muted">${repair.customerPhone ? escapeHtml(repair.customerPhone) : 'No phone provided'}</div>
+    <div class="grid">
+      <div class="box">
+        <div class="box-label">Customer Details</div>
+        <div style="font-size:14px;"><strong>${escapeHtml(repair.customerName)}</strong></div>
+        <div class="muted">${repair.customerPhone ? escapeHtml(repair.customerPhone) : 'No phone provided'}</div>
+      </div>
+      <div class="box">
+        <div class="box-label">Device & Status</div>
+        <div style="font-size:14px;"><strong>${escapeHtml(repair.mobileBrand)} ${escapeHtml(repair.mobileModel)}</strong></div>
+        <div class="muted">Repair Status: ${escapeHtml(repair.status)}</div>
+        <span class="status-pill">${escapeHtml(paymentStatus)}</span>
+      </div>
     </div>
-    <div class="box">
-      <div class="box-label">Device & Status</div>
-      <div><strong>${escapeHtml(repair.mobileBrand)} ${escapeHtml(repair.mobileModel)}</strong></div>
-      <div class="muted">Status: ${escapeHtml(repair.status)} &bull; Payment: ${escapeHtml(paymentStatus)}</div>
-    </div>
-  </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Repair Description</th>
-        <th style="text-align:right; width: 150px;">Amount</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>
-          <strong>Reported Issue:</strong> ${escapeHtml(repair.reportedIssue)}
-          ${repair.diagnosisNotes ? `<div class="muted" style="margin-top:4px;">Notes: ${escapeHtml(repair.diagnosisNotes)}</div>` : ''}
-        </td>
-        <td style="text-align:right; font-weight:600;">${formatPKR(repair.repairCharges)}</td>
-      </tr>
-    </tbody>
-  </table>
+    <table>
+      <thead>
+        <tr>
+          <th>Repair Description</th>
+          <th style="text-align:right; width: 150px;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong>Reported Issue:</strong> ${escapeHtml(repair.reportedIssue)}
+            ${repair.diagnosisNotes ? `<div class="muted" style="margin-top:4px;">Notes: ${escapeHtml(repair.diagnosisNotes)}</div>` : ''}
+          </td>
+          <td style="text-align:right; font-weight:600; font-variant-numeric: tabular-nums;">${formatPKR(repair.repairCharges)}</td>
+        </tr>
+      </tbody>
+    </table>
 
-  ${
-    partsRows
-      ? `<table>
-          <thead>
-            <tr>
-              <th>Spare Parts Used</th>
-              <th style="text-align:right; width: 120px;">Quantity</th>
-            </tr>
-          </thead>
-          <tbody>${partsRows}</tbody>
-        </table>`
-      : ''
-  }
+    ${
+      partsRows
+        ? `<table>
+            <thead>
+              <tr>
+                <th>Spare Parts Used</th>
+                <th style="text-align:right; width: 120px;">Quantity</th>
+              </tr>
+            </thead>
+            <tbody>${partsRows}</tbody>
+          </table>`
+        : ''
+    }
 
-  <div class="totals">
-    <div class="total-row">
-      <span>Total Charges</span>
-      <span>${formatPKR(repair.repairCharges)}</span>
-    </div>
-    <div class="total-row">
-      <span>Amount Paid</span>
-      <span>${formatPKR(repair.paidAmount)}</span>
-    </div>
-    <div class="total-row grand">
-      <span>Remaining Balance</span>
-      <span>${formatPKR(repair.outstandingBalance)}</span>
+    <div class="bottom-row">
+      <div>
+        ${
+          repair.warrantyDays > 0
+            ? `<div class="warranty-note"><strong>Service Warranty:</strong> ${repair.warrantyDays} days from delivery</div>`
+            : ''
+        }
+      </div>
+      <div class="totals">
+        <div class="total-row">
+          <span>Total Charges</span>
+          <span>${formatPKR(repair.repairCharges)}</span>
+        </div>
+        <div class="total-row">
+          <span>Amount Paid</span>
+          <span>${formatPKR(repair.paidAmount)}</span>
+        </div>
+        <div class="total-row grand">
+          <span>Remaining Balance</span>
+          <span>${formatPKR(repair.outstandingBalance)}</span>
+        </div>
+      </div>
     </div>
   </div>
 
   <div class="footer">
     <span>Thank you for your business.</span>
-    <span>BENCH &bull; Developed by PERDURA LABS</span>
+    <span>BENCH &bull; Developed by PERDURA LABS &bull; M Arham Rehan</span>
   </div>
 </body>
 </html>`;

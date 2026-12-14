@@ -161,5 +161,6 @@ describe('Excel Export, Backup/Restore, and PDF Invoice (Scenarios E, F, G)', ()
     expect(html).toContain('Rs. 1,500');
     expect(html).toContain('Rs. 2,000');
     expect(html).toContain('Developed by PERDURA LABS');
+    expect(html).toContain('M Arham Rehan');
   });
 });
