@@ -46,6 +46,7 @@ export function RepairFormModal({
 
   const [mobileBrand, setMobileBrand] = useState('');
   const [mobileModel, setMobileModel] = useState('');
+  const [imei, setImei] = useState('');
   const [reportedIssue, setReportedIssue] = useState('');
   const [diagnosisNotes, setDiagnosisNotes] = useState('');
   const [status, setStatus] = useState<RepairStatus>('Received');
@@ -78,6 +79,7 @@ export function RepairFormModal({
           setCustomerId(String(repair.customerId));
           setMobileBrand(repair.mobileBrand);
           setMobileModel(repair.mobileModel);
+          setImei(repair.imei || '');
           setReportedIssue(repair.reportedIssue);
           setDiagnosisNotes(repair.diagnosisNotes || '');
           setStatus(repair.status);
@@ -102,6 +104,7 @@ export function RepairFormModal({
           setNewCustomerPhone('');
           setMobileBrand('');
           setMobileModel('');
+          setImei('');
           setReportedIssue('');
           setDiagnosisNotes('');
           setStatus('Received');
@@ -193,6 +196,7 @@ export function RepairFormModal({
           customerId: resolvedCustomerId,
           mobileBrand,
           mobileModel,
+          imei: imei || null,
           reportedIssue,
           diagnosisNotes: diagnosisNotes || null,
           status,
@@ -207,6 +211,7 @@ export function RepairFormModal({
           customerId: resolvedCustomerId,
           mobileBrand,
           mobileModel,
+          imei: imei || null,
           reportedIssue,
           diagnosisNotes: diagnosisNotes || null,
           status,
@@ -304,7 +309,7 @@ export function RepairFormModal({
         </div>
 
         {/* Device & Schedule */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
           <Input
             label="Mobile Brand *"
             value={mobileBrand}
@@ -318,6 +323,12 @@ export function RepairFormModal({
             onChange={(e) => setMobileModel(e.target.value)}
             placeholder="e.g. Galaxy A54"
             required
+          />
+          <Input
+            label="IMEI (Optional)"
+            value={imei}
+            onChange={(e) => setImei(e.target.value)}
+            placeholder="Leave blank if N/A"
           />
           <Select
             label="Repair Status"

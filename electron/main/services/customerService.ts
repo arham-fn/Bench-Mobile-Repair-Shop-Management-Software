@@ -6,7 +6,7 @@ import type {
   CustomerSummary,
   InvoiceRecord
 } from '../../../src/shared/types';
-import { listRepairs } from './repairService';
+import { deleteRepair, listRepairs } from './repairService';
 
 export interface CreateCustomerInput {
   name: string;
@@ -47,20 +47,22 @@ export function updateCustomer(
 }
 
 export function deleteCustomer(db: Database.Database, id: number): void {
-  const repairRow = db
-    .prepare(`SELECT COUNT(*) AS cnt FROM repairs WHERE customer_id = ?`)
-    .get(id) as { cnt: number };
-  if (repairRow.cnt > 0) {
-    throw new Error('Cannot delete a customer who has existing repair records.');
-  }
-  const paymentRow = db
-    .prepare(`SELECT COUNT(*) AS cnt FROM customer_payments WHERE customer_id = ?`)
-    .get(id) as { cnt: number };
-  if (paymentRow.cnt > 0) {
-    throw new Error('Cannot delete a customer with payment history.');
-  }
-  const res = db.prepare(`DELETE FROM customers WHERE id = ?`).run(id);
-  if (res.changes === 0) throw new Error('Customer not found.');
+  const tx = db.transaction(() => {
+    const existing = getCustomerById(db, id);
+    if (!existing) throw new Error('Customer not found.');
+
+    const customerRepairs = db
+      .prepare(`SELECT id FROM repairs WHERE customer_id = ?`)
+      .all(id) as Array<{ id: number }>;
+
+    for (const r of customerRepairs) {
+      deleteRepair(db, r.id);
+    }
+
+    db.prepare(`DELETE FROM customer_payments WHERE customer_id = ?`).run(id);
+    db.prepare(`DELETE FROM customers WHERE id = ?`).run(id);
+  });
+  tx();
 }
 
 export function getCustomerById(db: Database.Database, id: number): Customer | null {

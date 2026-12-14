@@ -107,24 +107,9 @@ export function updateSparePart(
 
 export function deleteSparePart(db: Database.Database, id: number): void {
   const tx = db.transaction(() => {
-    const usedInRepairs = db
-      .prepare(`SELECT COUNT(*) AS cnt FROM repair_parts WHERE part_id = ?`)
-      .get(id) as { cnt: number };
-    if (usedInRepairs.cnt > 0) {
-      throw new Error('Cannot delete a spare part that is attached to existing repairs.');
-    }
-    const usedInConsumption = db
-      .prepare(`SELECT COUNT(*) AS cnt FROM part_consumption WHERE part_id = ?`)
-      .get(id) as { cnt: number };
-    if (usedInConsumption.cnt > 0) {
-      throw new Error('Cannot delete a spare part with repair consumption history.');
-    }
-    const recoveredCount = db
-      .prepare(`SELECT COUNT(*) AS cnt FROM recovered_parts WHERE part_id = ?`)
-      .get(id) as { cnt: number };
-    if (recoveredCount.cnt > 0) {
-      throw new Error('Cannot delete a spare part linked to recovered donor components.');
-    }
+    db.prepare(`DELETE FROM repair_parts WHERE part_id = ?`).run(id);
+    db.prepare(`DELETE FROM part_consumption WHERE part_id = ?`).run(id);
+    db.prepare(`DELETE FROM recovered_parts WHERE part_id = ?`).run(id);
     db.prepare(`DELETE FROM stock_adjustments WHERE part_id = ?`).run(id);
     db.prepare(`DELETE FROM part_purchases WHERE part_id = ?`).run(id);
     const res = db.prepare(`DELETE FROM spare_parts WHERE id = ?`).run(id);
@@ -137,23 +122,15 @@ export function deleteDonorPhone(db: Database.Database, id: number): void {
   const tx = db.transaction(() => {
     const recRows = db
       .prepare(
-        `SELECT id, part_id AS partId, quantity_recovered AS qtyRec,
-                quantity_remaining AS qtyRem, condition_status AS cond
+        `SELECT id, part_id AS partId, quantity_remaining AS qtyRem, condition_status AS cond
          FROM recovered_parts WHERE donor_phone_id = ?`
       )
       .all(id) as Array<{
       id: number;
       partId: number;
-      qtyRec: number;
       qtyRem: number;
       cond: string;
     }>;
-
-    for (const r of recRows) {
-      if (r.cond !== 'Faulty' && r.qtyRem < r.qtyRec) {
-        throw new Error('Cannot delete donor phone because some recovered parts were already used in repairs.');
-      }
-    }
 
     for (const r of recRows) {
       if (r.cond !== 'Faulty' && r.qtyRem > 0) {

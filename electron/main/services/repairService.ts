@@ -21,6 +21,7 @@ export interface CreateRepairInput {
   customerId: number;
   mobileBrand: string;
   mobileModel: string;
+  imei?: string | null;
   reportedIssue: string;
   diagnosisNotes?: string | null;
   status: RepairStatus;
@@ -36,6 +37,7 @@ export interface UpdateRepairInput {
   customerId: number;
   mobileBrand: string;
   mobileModel: string;
+  imei?: string | null;
   reportedIssue: string;
   diagnosisNotes?: string | null;
   status: RepairStatus;
@@ -479,16 +481,17 @@ export function createRepair(db: Database.Database, input: CreateRepairInput): R
     const info = db
       .prepare(
         `INSERT INTO repairs
-          (repair_code, customer_id, mobile_brand, mobile_model, reported_issue, diagnosis_notes,
+          (repair_code, customer_id, mobile_brand, mobile_model, imei, reported_issue, diagnosis_notes,
            status, estimated_charges, repair_charges, parts_cost, paid_amount,
            estimated_completion_date, warranty_days, delivered_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
       )
       .run(
         code,
         input.customerId,
         input.mobileBrand.trim(),
         input.mobileModel.trim(),
+        input.imei?.trim() || null,
         input.reportedIssue.trim(),
         input.diagnosisNotes?.trim() || null,
         input.status,
@@ -554,7 +557,7 @@ export function updateRepair(
 
     db.prepare(
       `UPDATE repairs
-       SET customer_id = ?, mobile_brand = ?, mobile_model = ?, reported_issue = ?,
+       SET customer_id = ?, mobile_brand = ?, mobile_model = ?, imei = ?, reported_issue = ?,
            diagnosis_notes = ?, status = ?, estimated_charges = ?, repair_charges = ?,
            estimated_completion_date = ?, warranty_days = ?, delivered_at = ?,
            updated_at = datetime('now', 'localtime')
@@ -563,6 +566,7 @@ export function updateRepair(
       input.customerId,
       input.mobileBrand.trim(),
       input.mobileModel.trim(),
+      input.imei?.trim() || null,
       input.reportedIssue.trim(),
       input.diagnosisNotes?.trim() || null,
       input.status,
@@ -694,11 +698,6 @@ export function deleteRepair(db: Database.Database, id: number): void {
   const tx = db.transaction(() => {
     const existing = getRepairById(db, id);
     if (!existing) throw new Error('Repair not found.');
-    if (existing.paidAmount > 0 && !existing.isCancelled) {
-      throw new Error(
-        'Cannot delete a repair with active payments. Cancel & refund it first.'
-      );
-    }
 
     // Return any consumed parts back to stock batches if not already cancelled/returned
     if (!existing.isCancelled && existing.parts && existing.parts.length > 0) {
@@ -738,6 +737,7 @@ export function getRepairById(db: Database.Database, id: number): Repair | null 
         c.phone AS customerPhone,
         r.mobile_brand AS mobileBrand,
         r.mobile_model AS mobileModel,
+        r.imei AS imei,
         r.reported_issue AS reportedIssue,
         r.diagnosis_notes AS diagnosisNotes,
         r.status,
@@ -848,6 +848,7 @@ export function listRepairs(
         c.phone AS customerPhone,
         r.mobile_brand AS mobileBrand,
         r.mobile_model AS mobileModel,
+        r.imei AS imei,
         r.reported_issue AS reportedIssue,
         r.diagnosis_notes AS diagnosisNotes,
         r.status,
@@ -869,7 +870,7 @@ export function listRepairs(
        WHERE (? = 1 OR r.is_cancelled = 0)
          AND (? IS NULL OR r.status = ?)
          AND (? IS NULL OR r.customer_id = ?)
-         AND (? IS NULL OR c.name LIKE ? OR c.phone LIKE ? OR r.mobile_brand LIKE ? OR r.mobile_model LIKE ? OR r.repair_code LIKE ?)
+         AND (? IS NULL OR c.name LIKE ? OR c.phone LIKE ? OR r.mobile_brand LIKE ? OR r.mobile_model LIKE ? OR r.repair_code LIKE ? OR r.imei LIKE ?)
        ORDER BY r.id DESC`
     )
     .all(
@@ -878,6 +879,7 @@ export function listRepairs(
       status,
       customerId,
       customerId,
+      term,
       term,
       term,
       term,

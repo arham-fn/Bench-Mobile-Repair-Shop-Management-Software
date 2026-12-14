@@ -443,7 +443,7 @@ export function CustomersPage({
       <ConfirmDialog
         open={confirmDeleteCustomer !== null}
         title="Delete Customer"
-        message={`Are you sure you want to delete "${confirmDeleteCustomer?.name}"? Customers with existing repairs cannot be deleted.`}
+        message={`Are you sure you want to delete "${confirmDeleteCustomer?.name}"? All associated repairs and payment history for this customer will also be removed.`}
         confirmLabel="Delete Customer"
         danger
         onConfirm={handleDeleteCustomer}

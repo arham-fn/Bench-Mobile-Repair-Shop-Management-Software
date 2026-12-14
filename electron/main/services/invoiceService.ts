@@ -315,6 +315,7 @@ export function buildInvoiceHtml(
       <div class="box">
         <div class="box-label">Device & Status</div>
         <div style="font-size:14px;"><strong>${escapeHtml(repair.mobileBrand)} ${escapeHtml(repair.mobileModel)}</strong></div>
+        ${repair.imei ? `<div class="muted">IMEI: ${escapeHtml(repair.imei)}</div>` : ''}
         <div class="muted">Repair Status: ${escapeHtml(repair.status)}</div>
         <span class="status-pill">${escapeHtml(paymentStatus)}</span>
       </div>

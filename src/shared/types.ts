@@ -215,6 +215,7 @@ export interface Repair {
   customerPhone: string | null;
   mobileBrand: string;
   mobileModel: string;
+  imei: string | null;
   reportedIssue: string;
   diagnosisNotes: string | null;
   status: RepairStatus;

@@ -16,11 +16,11 @@ export function globalSearch(db: Database.Database, query: string): GlobalSearch
        FROM repairs r
        JOIN customers c ON c.id = r.customer_id
        WHERE r.repair_code LIKE ? OR c.name LIKE ? OR c.phone LIKE ?
-          OR r.mobile_brand LIKE ? OR r.mobile_model LIKE ? OR r.reported_issue LIKE ?
+          OR r.mobile_brand LIKE ? OR r.mobile_model LIKE ? OR r.reported_issue LIKE ? OR r.imei LIKE ?
        ORDER BY r.id DESC
        LIMIT 6`
     )
-    .all(term, term, term, term, term, term) as GlobalSearchResult['repairs'];
+    .all(term, term, term, term, term, term, term) as GlobalSearchResult['repairs'];
 
   const customers = db
     .prepare(

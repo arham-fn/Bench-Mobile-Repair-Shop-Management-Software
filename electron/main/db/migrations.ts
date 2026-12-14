@@ -305,6 +305,15 @@ const MIGRATIONS: Migration[] = [
         INSERT OR IGNORE INTO settings (key, value) VALUES ('reducedMotion', 'false');
       `);
     }
+  },
+  {
+    version: 3,
+    name: 'add_optional_repair_imei',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE repairs ADD COLUMN imei TEXT;
+      `);
+    }
   }
 ];
 

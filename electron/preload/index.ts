@@ -65,6 +65,7 @@ const posApi = {
     customerId: number;
     mobileBrand: string;
     mobileModel: string;
+    imei?: string | null;
     reportedIssue: string;
     diagnosisNotes?: string | null;
     status: RepairStatus;
@@ -87,6 +88,7 @@ const posApi = {
       customerId: number;
       mobileBrand: string;
       mobileModel: string;
+      imei?: string | null;
       reportedIssue: string;
       diagnosisNotes?: string | null;
       status: RepairStatus;

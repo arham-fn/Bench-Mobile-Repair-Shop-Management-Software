@@ -121,6 +121,7 @@ export async function exportAllBusinessData(
     { header: 'Phone', key: 'customerPhone' },
     { header: 'Brand', key: 'mobileBrand' },
     { header: 'Model', key: 'mobileModel' },
+    { header: 'IMEI', key: 'imei' },
     { header: 'Issue', key: 'reportedIssue' },
     { header: 'Status', key: 'status' },
     { header: 'Est. Completion', key: 'estimatedCompletionDate' },
@@ -137,7 +138,7 @@ export async function exportAllBusinessData(
   repairs.forEach((r) =>
     repairsWs.addRow({ ...r, cancelledLabel: r.isCancelled ? 'Yes' : 'No' })
   );
-  styleHeaderRow(repairsWs, 17);
+  styleHeaderRow(repairsWs, 18);
   autoFitColumns(repairsWs);
 
   // 4. Repair Parts

@@ -123,6 +123,11 @@ export function RepairDetailModal({
           <div>
             <div className="text-base font-semibold">
               {repair.mobileBrand} {repair.mobileModel}
+              {repair.imei ? (
+                <span className="ml-2 font-mono text-xs font-normal" style={{ color: 'var(--text-muted)' }}>
+                  IMEI: {repair.imei}
+                </span>
+              ) : null}
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
               <span>
