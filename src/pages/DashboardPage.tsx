@@ -130,7 +130,7 @@ export function DashboardPage({
       </div>
 
       {/* Primary Hierarchy: 3 Featured Financial Metrics + 3 Secondary Operational Metrics */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="kl-stagger-1 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <StatCard
           featured
           label="Collected Today"
@@ -153,8 +153,8 @@ export function DashboardPage({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="flex items-center justify-between px-4 py-3">
+      <div className="kl-stagger-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card interactive onClick={() => onNavigate('repairs')} className="flex items-center justify-between px-4 py-3">
           <div>
             <div className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Active Repairs
@@ -163,12 +163,12 @@ export function DashboardPage({
               <AnimatedNumber value={data.activeRepairsCount} formatter={(v) => String(Math.round(v))} />
             </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => onNavigate('repairs')}>
+          <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--accent-text)' }}>
             View <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
+          </span>
         </Card>
 
-        <Card className="flex items-center justify-between px-4 py-3">
+        <Card interactive onClick={() => onNavigate('khata')} className="flex items-center justify-between px-4 py-3">
           <div>
             <div className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Outstanding Khata
@@ -180,12 +180,12 @@ export function DashboardPage({
               {formatPKR(data.outstandingCustomerBalances, currencyPrefix)}
             </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => onNavigate('khata')}>
+          <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--accent-text)' }}>
             Ledger <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
+          </span>
         </Card>
 
-        <Card className="flex items-center justify-between px-4 py-3">
+        <Card interactive onClick={() => onNavigate('inventory')} className="flex items-center justify-between px-4 py-3">
           <div>
             <div className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Low-Stock Parts
@@ -197,14 +197,14 @@ export function DashboardPage({
               <AnimatedNumber value={data.lowStockPartsCount} formatter={(v) => String(Math.round(v))} />
             </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => onNavigate('inventory')}>
+          <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--accent-text)' }}>
             Stock <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
+          </span>
         </Card>
       </div>
 
       {/* Repair Pipeline Strip */}
-      <Card className="p-4">
+      <Card className="kl-stagger-3 p-4">
         <div className="mb-3 flex items-center justify-between">
           <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
             Workshop Repair Pipeline
@@ -223,7 +223,7 @@ export function DashboardPage({
                 backgroundColor: 'var(--bg-surface-muted)',
                 borderColor: 'var(--border-color)'
               }}
-              className="kl-interactive flex flex-col items-start rounded-md border px-3 py-2.5 text-left hover:border-[var(--accent)]"
+              className="kl-card-interactive flex flex-col items-start rounded-md border px-3 py-2.5 text-left hover:border-[var(--accent)]"
             >
               <span className="truncate text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
                 {status}

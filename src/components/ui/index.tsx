@@ -138,20 +138,38 @@ export function Textarea({ label, className = '', ...props }: TextareaProps) {
 export function Card({
   children,
   className = '',
-  elevated = false
+  elevated = false,
+  interactive = false,
+  onClick
 }: {
   children: React.ReactNode;
   className?: string;
   elevated?: boolean;
+  interactive?: boolean;
+  onClick?: () => void;
 }) {
+  const isClickable = interactive || Boolean(onClick);
   return (
     <div
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       style={{
         backgroundColor: elevated ? 'var(--bg-surface-elevated)' : 'var(--bg-surface)',
         borderColor: 'var(--border-color)',
         boxShadow: elevated ? 'var(--shadow-md)' : 'var(--shadow-sm)'
       }}
-      className={`rounded-lg border ${className}`}
+      className={`rounded-lg border ${isClickable ? 'kl-card-interactive cursor-pointer focus:outline-none focus-visible:ring-2' : ''} ${className}`}
     >
       {children}
     </div>
@@ -204,13 +222,17 @@ export function StatCard({
   value,
   subtext,
   tone = 'default',
-  featured = false
+  featured = false,
+  interactive = false,
+  onClick
 }: {
   label: string;
   value: string;
   subtext?: string;
   tone?: 'default' | 'accent' | 'warning' | 'danger' | 'success';
   featured?: boolean;
+  interactive?: boolean;
+  onClick?: () => void;
 }) {
   const toneColors: Record<string, string> = {
     default: 'var(--text-primary)',
@@ -223,6 +245,8 @@ export function StatCard({
   return (
     <Card
       elevated={featured}
+      interactive={interactive}
+      onClick={onClick}
       className={`p-4 ${featured ? 'border-l-4' : ''}`}
     >
       <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>

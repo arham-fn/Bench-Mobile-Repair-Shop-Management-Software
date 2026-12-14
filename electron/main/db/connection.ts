@@ -9,15 +9,25 @@ let activeDbPath: string | null = null;
 
 export function getDefaultDbDir(): string {
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(localAppData, 'KaarvanLabs', 'MobileRepairPOS');
+  return path.join(localAppData, 'PerduraLabs', 'Bench');
 }
 
 export function getDefaultDbPath(): string {
-  return path.join(getDefaultDbDir(), 'pos.db');
+  const newPath = path.join(getDefaultDbDir(), 'pos.db');
+  if (!fs.existsSync(newPath)) {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    const legacyDir = path.join(localAppData, 'KaarvanLabs', 'MobileRepairPOS');
+    const legacyPath = path.join(legacyDir, 'pos.db');
+    if (fs.existsSync(legacyPath)) {
+      fs.mkdirSync(path.dirname(newPath), { recursive: true });
+      fs.copyFileSync(legacyPath, newPath);
+    }
+  }
+  return newPath;
 }
 
 export function getDefaultBackupDir(): string {
-  return path.join(os.homedir(), 'Documents', 'Kaarvan Labs Backups');
+  return path.join(os.homedir(), 'Documents', 'Bench Backups');
 }
 
 export function openDatabase(dbPath: string = getDefaultDbPath()): Database.Database {

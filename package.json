@@ -1,8 +1,8 @@
 {
-  "name": "kaarvan-mobile-pos",
+  "name": "bench-pos",
   "version": "1.0.0",
-  "description": "Kaarvan Labs Mobile Repairing POS System",
-  "author": "Kaarvan Labs",
+  "description": "BENCH by PERDURA LABS — Mobile Repair Shop Management",
+  "author": "PERDURA LABS",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "dev:vite": "vite --port 5173 --strictPort",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/sora": "^5.3.1",
     "better-sqlite3": "12.11.1",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.468.0",
@@ -42,8 +43,8 @@
   },
   "build": {
     "npmRebuild": false,
-    "appId": "com.kaarvanlabs.mobilerepairpos",
-    "productName": "Kaarvan Labs Mobile Repairing POS",
+    "appId": "com.perduralabs.bench",
+    "productName": "BENCH",
     "directories": {
       "output": "release"
     },
@@ -66,10 +67,10 @@
           ]
         }
       ],
-      "artifactName": "Kaarvan-Mobile-Repair-POS-Portable.exe"
+      "artifactName": "BENCH-Portable.exe"
     },
     "portable": {
-      "artifactName": "Kaarvan-Mobile-Repair-POS-Portable.exe"
+      "artifactName": "BENCH-Portable.exe"
     }
   }
 }

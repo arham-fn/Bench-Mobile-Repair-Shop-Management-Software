@@ -7,7 +7,7 @@ describe('SQLite schema migrations', () => {
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
 
-    runMigrations(db, { defaultBackupDir: 'C:\\Users\\Test\\Documents\\Kaarvan Labs Backups' });
+    runMigrations(db, { defaultBackupDir: 'C:\\Users\\Test\\Documents\\Bench Backups' });
 
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
@@ -48,7 +48,7 @@ describe('SQLite schema migrations', () => {
 
     // Idempotency: running migrations again should not fail or overwrite settings
     db.prepare("UPDATE settings SET value = 'green' WHERE key = 'theme'").run();
-    runMigrations(db, { defaultBackupDir: 'C:\\Users\\Test\\Documents\\Kaarvan Labs Backups' });
+    runMigrations(db, { defaultBackupDir: 'C:\\Users\\Test\\Documents\\Bench Backups' });
     const updatedTheme = db
       .prepare("SELECT value FROM settings WHERE key = 'theme'")
       .get() as { value: string };

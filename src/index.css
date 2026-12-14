@@ -2,6 +2,9 @@
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
 @import '@fontsource/inter/700.css';
+@import '@fontsource/sora/500.css';
+@import '@fontsource/sora/600.css';
+@import '@fontsource/sora/700.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/500.css';
 @import './styles/themes.css';
@@ -33,7 +36,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision Workshop Motion Language (150ms - 240ms) */
+/* BENCH Motion Language (150ms - 240ms) */
 @keyframes klFadeSlideIn {
   from {
     opacity: 0;
@@ -53,6 +56,17 @@
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes klDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -80,8 +94,24 @@
   animation: klFadeSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.kl-stagger-1 {
+  animation: klFadeSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kl-stagger-2 {
+  animation: klFadeSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1) 45ms both;
+}
+
+.kl-stagger-3 {
+  animation: klFadeSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+}
+
 .kl-modal-enter {
   animation: klModalIn 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kl-drawer-enter {
+  animation: klDrawerIn 190ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .kl-toast-enter {
@@ -100,11 +130,36 @@
 }
 
 .kl-interactive {
-  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
 }
 
 .kl-interactive:active:not(:disabled) {
   transform: scale(0.985);
+}
+
+/* Interactive Hover Cards: lift 3-5px, strengthen border & shadow */
+.kl-card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease,
+    background-color 180ms ease;
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  .kl-card-interactive:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-strong) !important;
+    box-shadow: var(--shadow-md) !important;
+  }
+}
+
+.kl-card-interactive:active {
+  transform: translateY(-1px) scale(0.992);
 }
 
 /* Respect reduced motion (system OR user setting) */

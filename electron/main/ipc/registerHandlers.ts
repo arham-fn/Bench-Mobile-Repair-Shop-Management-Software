@@ -313,7 +313,7 @@ export function registerIpcHandlers(): void {
     const today = new Date().toISOString().slice(0, 10);
     const { canceled, filePath } = await dialog.showSaveDialog(win ?? undefined!, {
       title: 'Export All Business Data',
-      defaultPath: `Kaarvan-Labs-POS-Export-${today}.xlsx`,
+      defaultPath: `BENCH-Export-${today}.xlsx`,
       filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }]
     });
     if (canceled || !filePath) return null;

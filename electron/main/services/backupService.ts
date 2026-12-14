@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { BackupInfo } from '../../../src/shared/types';
 import { getSettings, updateSettings } from './settingsService';
 
-const BACKUP_PREFIX = 'kaarvan-pos-backup-';
+const BACKUP_PREFIX = 'bench-pos-backup-';
 const MAX_BACKUPS = 30;
 const REQUIRED_TABLES = [
   'customers',

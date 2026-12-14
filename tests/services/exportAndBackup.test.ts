@@ -27,7 +27,7 @@ describe('Excel Export, Backup/Restore, and PDF Invoice (Scenarios E, F, G)', ()
   let db: Database.Database;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kaarvan-pos-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-pos-test-'));
     dbPath = path.join(tempDir, 'pos.db');
     backupDir = path.join(tempDir, 'backups');
 
@@ -137,7 +137,7 @@ describe('Excel Export, Backup/Restore, and PDF Invoice (Scenarios E, F, G)', ()
     expect(db.prepare('SELECT COUNT(*) AS cnt FROM customers').get()).toEqual({ cnt: 1 });
   });
 
-  it('Scenario E: builds invoice HTML with PKR formatting, shop info, and tiny Kaarvan Labs footer', () => {
+  it('Scenario E: builds invoice HTML with PKR formatting, shop info, and tiny Perdura Labs footer', () => {
     const cust = createCustomer(db, { name: 'Sanaullah', phone: '0300-4445566' });
     const repair = createRepair(db, {
       customerId: cust.id,
@@ -160,6 +160,6 @@ describe('Excel Export, Backup/Restore, and PDF Invoice (Scenarios E, F, G)', ()
     expect(html).toContain('Rs. 3,500');
     expect(html).toContain('Rs. 1,500');
     expect(html).toContain('Rs. 2,000');
-    expect(html).toContain('Developed by Kaarvan Labs');
+    expect(html).toContain('Developed by PERDURA LABS');
   });
 });

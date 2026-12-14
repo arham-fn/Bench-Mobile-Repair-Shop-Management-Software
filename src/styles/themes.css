@@ -1,27 +1,28 @@
 :root,
 [data-theme='blue'][data-mode='light'] {
-  --bg-app: #eef2f7;
+  --bg-app: #f1f4f9;
   --bg-surface: #ffffff;
-  --bg-surface-elevated: #f8fafd;
-  --bg-surface-muted: #f1f5f9;
-  --bg-sidebar: #0b1628;
-  --bg-sidebar-border: rgba(148, 163, 184, 0.14);
-  --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
-  --bg-sidebar-active: #1d4ed8;
-  --text-sidebar: #94a3b8;
+  --bg-surface-elevated: #fafbfe;
+  --bg-surface-muted: #f3f6fb;
+  --bg-sidebar: #111827;
+  --bg-sidebar-border: rgba(255, 255, 255, 0.1);
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.07);
+  --bg-sidebar-active: #315ce8;
+  --text-sidebar: #9ca3af;
   --text-sidebar-active: #ffffff;
-  --text-primary: #0b1324;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --border-color: #dce3ee;
-  --border-strong: #c1cce0;
-  --accent: #1d4ed8;
-  --accent-hover: #1e40af;
-  --accent-soft: #e8f0fe;
-  --accent-text: #1e40af;
+  --text-primary: #111827;
+  --text-secondary: #374151;
+  --text-muted: #6b7280;
+  --border-color: #e2e7f0;
+  --border-strong: #c7d1e3;
+  --accent: #315ce8;
+  --accent-hover: #2548c4;
+  --accent-soft: #eef2ff;
+  --accent-text: #2548c4;
   --accent-contrast: #ffffff;
-  --purchased-bg: #e8f0fe;
-  --purchased-fg: #1e40af;
+  --perdura-violet: #7167f5;
+  --purchased-bg: #eef2ff;
+  --purchased-fg: #2548c4;
   --recovered-bg: #fef3c7;
   --recovered-fg: #92400e;
   --danger: #dc2626;
@@ -30,8 +31,8 @@
   --success-soft: #ecfdf5;
   --warning: #d97706;
   --warning-soft: #fffbeb;
-  --shadow-sm: 0 1px 2px rgba(11, 19, 36, 0.05);
-  --shadow-md: 0 6px 18px -4px rgba(11, 19, 36, 0.1);
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
+  --shadow-md: 0 10px 24px -6px rgba(17, 24, 39, 0.12);
 }
 
 [data-theme='blue'][data-mode='dark'] {
@@ -39,10 +40,10 @@
   --bg-surface: #0f172a;
   --bg-surface-elevated: #162036;
   --bg-surface-muted: #1b2842;
-  --bg-sidebar: #050a14;
-  --bg-sidebar-border: rgba(148, 163, 184, 0.12);
+  --bg-sidebar: #0b101b;
+  --bg-sidebar-border: rgba(255, 255, 255, 0.08);
   --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
-  --bg-sidebar-active: #2563eb;
+  --bg-sidebar-active: #315ce8;
   --text-sidebar: #94a3b8;
   --text-sidebar-active: #ffffff;
   --text-primary: #f1f5f9;

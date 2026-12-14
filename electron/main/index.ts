@@ -12,10 +12,10 @@ function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1366,
     height: 768,
-    minWidth: 1180,
-    minHeight: 700,
+    minWidth: 360,
+    minHeight: 560,
     backgroundColor: '#f8fafc',
-    title: 'Kaarvan Labs Mobile Repairing POS System',
+    title: 'BENCH — By Perdura Labs',
     icon: path.join(__dirname, '../build/icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -39,7 +39,7 @@ function createWindow(): void {
 
 app.whenReady().then(async () => {
   try {
-    const qaDir = process.env.KAARVAN_QA_DIR;
+    const qaDir = process.env.BENCH_QA_DIR;
     const db = qaDir ? openDatabase(path.join(qaDir, 'qa.db')) : openDatabase();
     registerIpcHandlers();
     createWindow();

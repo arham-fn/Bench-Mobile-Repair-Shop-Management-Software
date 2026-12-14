@@ -118,14 +118,14 @@ export function buildInvoiceHtml(
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      border-bottom: 2px solid #1e3a5f;
+      border-bottom: 2px solid #315CE8;
       padding-bottom: 16px;
       margin-bottom: 20px;
     }
     .shop-name {
       font-size: 20px;
       font-weight: 700;
-      color: #1e3a5f;
+      color: #111827;
       margin: 0 0 4px 0;
     }
     .muted { color: #4b5563; font-size: 12px; margin: 2px 0; }
@@ -280,7 +280,7 @@ export function buildInvoiceHtml(
 
   <div class="footer">
     <span>Thank you for your business.</span>
-    <span>Developed by Kaarvan Labs</span>
+    <span>BENCH &bull; Developed by PERDURA LABS</span>
   </div>
 </body>
 </html>`;

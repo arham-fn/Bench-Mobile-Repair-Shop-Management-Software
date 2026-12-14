@@ -277,4 +277,13 @@ export async function runVisualQa(
   `);
   await clickNav(win, 'Cashbook');
   await capture(win, outDir, '12-cashbook-green-dark.png');
+
+  // Mobile responsive check (420x820)
+  win.setSize(420, 820);
+  await win.webContents.executeJavaScript(`
+    document.documentElement.setAttribute('data-theme', 'blue');
+    document.documentElement.setAttribute('data-mode', 'light');
+  `);
+  await clickNav(win, 'Dashboard');
+  await capture(win, outDir, '13-mobile-dashboard.png');
 }

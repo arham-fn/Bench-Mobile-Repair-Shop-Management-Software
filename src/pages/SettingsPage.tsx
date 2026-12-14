@@ -7,10 +7,11 @@ import type {
   ThemeName
 } from '../shared/types';
 import { Button, Card, ConfirmDialog, Input, Select } from '../components/ui';
+import { BenchLogo, PerduraLogo } from '../components/BrandLogos';
 import { formatDateTime } from '../utils/format';
 
 const THEME_OPTIONS: Array<{ id: ThemeName; label: string; swatch: string }> = [
-  { id: 'blue', label: 'Blue (Midnight & Cobalt)', swatch: '#1d4ed8' },
+  { id: 'blue', label: 'Bench Blue (#315CE8)', swatch: '#315CE8' },
   { id: 'red', label: 'Red (Oxblood & Crimson)', swatch: '#9f1239' },
   { id: 'green', label: 'Green (Forest & Emerald)', swatch: '#047857' },
   { id: 'monochrome', label: 'Monochrome (Graphite & Ivory)', swatch: '#18181b' }
@@ -319,13 +320,20 @@ export function SettingsPage({
 
       {/* About */}
       <Card className="p-5">
-        <h2 className="text-sm font-semibold">About</h2>
-        <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          <strong>Kaarvan Labs Mobile Repairing POS System</strong> — Offline desktop software for
-          mobile phone repair shops.
-          <br />
-          Developed by Kaarvan Labs.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>
+          <BenchLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} />
+          <PerduraLogo variant={settings.appearance === 'dark' ? 'dark' : 'light'} size="sm" />
+        </div>
+        <div className="mt-4 space-y-1.5 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          <p>
+            <strong>BENCH</strong> is offline-first repair shop management software built for
+            independent mobile phone repair shops and technicians.
+          </p>
+          <p style={{ color: 'var(--text-muted)' }}>
+            Developed by <strong>PERDURA LABS</strong> — Software engineering, AI integrations,
+            automation, and full-stack product development.
+          </p>
+        </div>
       </Card>
 
       <ConfirmDialog
